@@ -57,7 +57,7 @@ app.use(`${BASE}/*`, async (c, next) => {
   const deletingSelf = c.req.method === "DELETE" && c.req.path === `${BASE}/me`;
   if (!deletingSelf) {
     if (caller.user_metadata?.status === "suspended" || (caller.banned_until && new Date(caller.banned_until).getTime() > Date.now())) return c.json({ error: "Account access is restricted. Contact luke@dyerplex.com." }, 403);
-    if (caller.user_metadata?.age18_confirmed !== true) return c.json({ error: "Confirm you are at least 18 before continuing" }, 403);
+    if (caller.user_metadata?.age13_confirmed !== true && caller.user_metadata?.age18_confirmed !== true) return c.json({ error: "Confirm you are at least 13 before continuing" }, 403);
     if (caller.user_metadata?.onboarding_complete === false) return c.json({ error: "Complete signup before continuing" }, 403);
   }
   // Applies to creation AND edits, including nested article blocks and comments.

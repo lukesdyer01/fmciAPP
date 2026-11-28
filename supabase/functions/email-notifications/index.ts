@@ -223,7 +223,7 @@ Deno.serve(async (req) => {
           !user?.email ||
           !user.email_confirmed_at ||
           meta.status === "suspended" ||
-          meta.age18_confirmed !== true ||
+          (meta.age13_confirmed !== true && meta.age18_confirmed !== true) ||
           meta.onboarding_complete === false ||
           (user.banned_until && Date.parse(user.banned_until) > Date.now())
         ) {

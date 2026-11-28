@@ -1,5 +1,5 @@
 import { queryClient } from '../api-client/queryClient'
-import AdultMembershipGate from './AdultMembershipGate'
+import MembershipAgeGate from './MembershipAgeGate'
 import RecoveryPasswordView from './RecoveryPasswordView'
 import { openExternal } from '../lib/openExternal'
 import { useState, useEffect } from 'react'
@@ -21,7 +21,7 @@ function AuthForm({ onSession }: { onSession: (s: Session) => void }) {
   const [email, setEmail] = useState(invitation?.email ?? '')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
-  const [adultConfirmed, setAdultConfirmed] = useState(false)
+  const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [inviteCode, setInviteCode] = useState(invitation?.token ?? '')
 
   useEffect(() => {
@@ -53,7 +53,7 @@ function AuthForm({ onSession }: { onSession: (s: Session) => void }) {
         if (error) throw error
         if (data.session) onSession(data.session)
       } else if (mode === 'signup') {
-        if (!adultConfirmed) throw new Error('You must confirm you are at least 18 to join.')
+        if (!ageConfirmed) throw new Error('You must confirm you are at least 13 to join.')
         const { data, error } = await supabase.auth.signUp({
           email: submittedEmail, password: submittedPassword,
           // onboarding_complete: false marks this as a brand-new account so
@@ -61,7 +61,7 @@ function AuthForm({ onSession }: { onSession: (s: Session) => void }) {
           // existing accounts never have this key at all, which is what
           // keeps the wizard from ever appearing for them (see AuthGate's
           // strict === false gate below).
-          options: { data: { full_name: name, onboarding_complete: false, welcomeGuideEligible: true, invitation_token: inviteCode.trim(), age18_confirmed: adultConfirmed, community_rules_version: '2026-10-17' } },
+          options: { data: { full_name: name, onboarding_complete: false, welcomeGuideEligible: true, invitation_token: inviteCode.trim(), age13_confirmed: ageConfirmed, community_rules_version: '2026-11-27' } },
         })
         if (error) throw error
         if (data.session) {
@@ -218,7 +218,7 @@ function AuthForm({ onSession }: { onSession: (s: Session) => void }) {
 
             {mode === 'signup' && signupStep === 2 && !invitation?.email && <div><label htmlFor="invitation-code" style={{ display: 'block', color: '#fff', marginBottom: '6px', fontSize: '12px' }}>Invitation code</label><input id="invitation-code" value={inviteCode} onChange={e => setInviteCode(e.target.value)} required autoComplete="off" placeholder="Enter your invitation code" style={inputStyle} /></div>}
             {mode === 'signup' && signupStep === 2 && <div style={{ color: '#e6edf3', fontSize: '13px', lineHeight: 1.6 }}>
-              <label style={{ display: 'flex', alignItems: 'start', gap: '10px' }}><input type="checkbox" required checked={adultConfirmed} onChange={e => setAdultConfirmed(e.target.checked)} style={{ marginTop: '5px', width: '18px', height: '18px', flexShrink: 0 }} />I confirm I am at least 18 and will follow the community rules.</label>
+              <label style={{ display: 'flex', alignItems: 'start', gap: '10px' }}><input type="checkbox" required checked={ageConfirmed} onChange={e => setAgeConfirmed(e.target.checked)} style={{ marginTop: '5px', width: '18px', height: '18px', flexShrink: 0 }} />I confirm I am at least 13 and will follow the community rules.</label>
               <button type="button" onClick={() => openExternal('https://fmci.network/terms/')} style={{ color: 'var(--color-gold)', background: 'none', border: 0, padding: '8px 0', cursor: 'pointer' }}>Read community rules</button>
             </div>}
             {error && (
@@ -379,7 +379,7 @@ export default function AuthGate({ children }: AuthGateProps) {
 
   // Strict === false, not just falsy — existing accounts never have this key
   // at all (undefined), so they never see this, only brand-new signups.
-  if (session.user.user_metadata?.age18_confirmed !== true) return <AdultMembershipGate />
+  if (session.user.user_metadata?.age13_confirmed !== true && session.user.user_metadata?.age18_confirmed !== true) return <MembershipAgeGate />
 
   if (session.user.user_metadata?.onboarding_complete === false) {
     return <OnboardingWizard session={session} />

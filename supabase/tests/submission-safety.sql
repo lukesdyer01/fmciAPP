@@ -13,6 +13,10 @@ begin
   values(member_id,member_email,'{"invitation_token":"submission-test","age18_confirmed_at":"1900-01-01","role":"superadmin","verified":true,"fmciLeadershipRole":"Apostolic Council"}');
   if (select raw_user_meta_data->'age18_confirmed' from auth.users where id=member_id) <> 'false'::jsonb then raise exception 'Age gate bypass'; end if;
   if (select raw_user_meta_data ? 'age18_confirmed_at' from auth.users where id=member_id) then raise exception 'Forged age timestamp'; end if;
+  if (select raw_user_meta_data->'age13_confirmed' from auth.users where id=member_id) is distinct from 'false'::jsonb then raise exception 'Missing 13+ declaration accepted'; end if;
+  update auth.users set raw_user_meta_data=raw_user_meta_data || '{"age13_confirmed":true,"age13_confirmed_at":"1900-01-01"}'::jsonb where id=member_id;
+  if not exists (select 1 from public.story_member_summaries(array[member_id])) then raise exception '13+ member missing from Story summaries'; end if;
+  if (select raw_user_meta_data->>'age13_confirmed_at' from auth.users where id=member_id) is distinct from to_jsonb(now()) #>> '{}' then raise exception 'Incorrect 13+ acceptance time'; end if;
   if (select raw_user_meta_data->'verified' from auth.users where id=member_id) <> 'false'::jsonb then raise exception 'Forged verification badge'; end if;
   update auth.users set raw_user_meta_data=raw_user_meta_data || '{"age18_confirmed":true,"age18_confirmed_at":"1900-01-01"}'::jsonb where id=member_id;
   if (select raw_user_meta_data->>'age18_confirmed_at' from auth.users where id=member_id) = '1900-01-01' then raise exception 'Forged acceptance time'; end if;

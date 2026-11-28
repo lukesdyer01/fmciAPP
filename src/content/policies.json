@@ -1,18 +1,18 @@
 {
   "privacy": {
     "title": "FMCI Network Privacy Policy",
-    "updated": "November 1, 2026",
+    "updated": "November 27, 2026",
     "sections": [
       {
         "title": "Who we are",
         "paragraphs": [
-          "FMCI Network is an invitation-only Christian community for adults aged 18 and older. The app is free, with no paid memberships, subscriptions, or in-app purchases. Initial App Store availability is the United States. For support or privacy requests, contact Luke Dyer at luke@dyerplex.com."
+          "FMCI Network is an invitation-only Christian community for people ages 13 and older. The app is free, with no paid memberships, subscriptions, or in-app purchases. Initial App Store availability is the United States. For support or privacy requests, contact Luke Dyer at luke@dyerplex.com."
         ]
       },
       {
         "title": "Information we collect",
         "paragraphs": [
-          "We collect your name, email address, authentication information, confirmation that you are at least 18, and a required profile image. Optional profile details include your biography, ministry affiliation, ministry-role requests, additional roles, phone number, website, and location. Ministry affiliations and roles may reveal religious beliefs.",
+          "We collect your name, email address, authentication information, confirmation that you are at least 13, and a required profile image. Optional profile details include your biography, ministry affiliation, ministry-role requests, additional roles, phone number, website, and location. Ministry affiliations and roles may reveal religious beliefs.",
           "We store the posts, comments, prayer requests, testimonies, articles, resources, event activity, messages, reactions, reports, and memberships you submit. We also process invitation recipient email addresses and invitation records.",
           "We collect account-linked session and screen-usage information, a random session identifier, device/browser categories, and activity timestamps for first-party analytics. You may disable these analytics in your profile settings. We do not use advertising identifiers or sell personal information. Hosting and authentication providers may process IP addresses and operational logs to deliver and protect the service.",
           "We store your saved post and resource references and notification preferences with your account. If you send beta feedback, we collect the message, feedback type, app version, device/browser details, and page path without its query string. Administrators review feedback to improve the app. These records are removed when your account is deleted."
@@ -66,9 +66,9 @@
         ]
       },
       {
-        "title": "Adults only",
+        "title": "Minimum age",
         "paragraphs": [
-          "You must be at least 18 to use FMCI Network. We ask you to confirm this at signup or before accessing an existing account. This is an age declaration, not government-ID verification. If you believe a person under 18 has an account, report the account or email luke@dyerplex.com so we can investigate and remove it as appropriate."
+          "You must be at least 13 to use FMCI Network. We ask you to confirm this at signup or before accessing an existing account. This is an age declaration, not government-ID verification. If you believe a person under 13 has an account, report the account or email luke@dyerplex.com so we can investigate and remove it as appropriate."
         ]
       },
       {
@@ -82,7 +82,7 @@
   },
   "support": {
     "title": "FMCI Network Support",
-    "updated": "October 17, 2026",
+    "updated": "November 27, 2026",
     "sections": [
       {
         "title": "Contact support",
@@ -93,7 +93,7 @@
       {
         "title": "Joining and access",
         "paragraphs": [
-          "FMCI Network is free and invitation only, for adults aged 18 and older. Ask an existing member for a personal invitation. Each invitation is tied to an email address, expires after seven days, and works once. Signup requires a profile image. Fivefold role selections require admin approval."
+          "FMCI Network is free and invitation only, for people ages 13 and older. Ask an existing member for a personal invitation. Each invitation is tied to an email address, expires after seven days, and works once. Signup requires a profile image. Fivefold role selections require admin approval."
         ]
       },
       {
@@ -118,12 +118,12 @@
   },
   "terms": {
     "title": "FMCI Network Community Rules",
-    "updated": "October 17, 2026",
+    "updated": "November 27, 2026",
     "sections": [
       {
         "title": "Membership",
         "paragraphs": [
-          "FMCI Network is a free, invitation-only community for adults 18 and older. Provide accurate account information, protect your sign-in details, and invite people you know. Do not sell, automate, or publicly distribute invitations."
+          "FMCI Network is a free, invitation-only community for people ages 13 and older. Provide accurate account information, protect your sign-in details, and invite people you know. Do not sell, automate, or publicly distribute invitations."
         ]
       },
       {
