@@ -8,11 +8,11 @@ import { registerMemberTools } from "./memberTools.ts";
 import { geocodeQueries, geocodeOnCooldown } from "./mapLocations.ts";
 import { registerStories } from "./stories.ts";
 import { contentSafetyIssue } from "./contentSafety.ts";
-import { Hono, type Context } from "npm:hono";
-import { cors } from "npm:hono/cors";
-import { logger } from "npm:hono/logger";
-import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
-import webpush from "npm:web-push";
+import { Hono, type Context } from "npm:hono@4.11.7";
+import { cors } from "npm:hono@4.11.7/cors";
+import { logger } from "npm:hono@4.11.7/logger";
+import { createClient } from "npm:@supabase/supabase-js@2.49.8";
+import webpush from "npm:web-push@3.6.7";
 
 const kvClient = () => createClient(
   Deno.env.get("SUPABASE_URL"),
