@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, useRef } from 'react'
 import { api } from '../api-client/server'
 import { supabase } from '../lib/supabase'
@@ -14,6 +15,7 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
   onClose: () => void
   onSaved: () => void
 }) {
+  const queryClient = useQueryClient()
   const { currentUser } = useAuth()
   const { role } = useSupabaseRole()
   const isAdmin = role === 'admin' || role === 'superadmin'
@@ -67,6 +69,7 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
           body: JSON.stringify({ title: title.trim(), author, type, category, description, tags: tagList, img, url, submittedByName: userProfile.name, ...(isAdmin ? { unattributed } : {}) }),
         })
       }
+      void queryClient.invalidateQueries({ queryKey: ['timeline'] })
       onSaved()
     } catch (e: any) {
       setErr(e.message ?? `Failed to ${resource ? 'update' : 'add'} resource.`)

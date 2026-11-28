@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback } from 'react'
 import { api } from '../../../api-client/server'
 import CreateResourceModal from '../../CreateResourceModal'
@@ -10,6 +11,7 @@ function adminActionBtn(color: string): React.CSSProperties {
 }
 
 export default function ResourcesAdmin() {
+  const queryClient = useQueryClient()
   const [resources, setResources] = useState<Resource[]>([])
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
@@ -34,6 +36,7 @@ export default function ResourcesAdmin() {
   async function deleteResource(id: string) {
     try {
       await api(`/resources/${id}`, { method: 'DELETE' })
+      void queryClient.invalidateQueries({ queryKey: ['timeline'] })
       setResources(rs => rs.filter(r => r.id !== id))
     } catch {
       // leave list as-is; the delete failed server-side

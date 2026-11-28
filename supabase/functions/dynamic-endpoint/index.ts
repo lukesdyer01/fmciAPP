@@ -3047,11 +3047,38 @@ app.get(`${BASE}/analytics/users`, async (c) => {
 
 // Reuse each collection's visibility and blocking rules before pagination.
 app.get(`${BASE}/feed`, async c => {
-  const entries: TimelineItem[] = [];
-  const responses = await Promise.all(['posts', 'events', 'blog-posts'].map(collection => app.request(`https://internal.invalid${BASE}/${collection}`, { headers: { Authorization: c.req.header('Authorization') ?? '' } })));
-  if (responses.some(r => !r.ok)) return c.json({ error: 'Unable to load feed' }, 503);
-  const collections = await Promise.all(responses.map(r => r.json())) as any[][];
-  for (let n=0;n<collections.length;n++) for (const item of collections[n]) entries.push({kind: (['post','event','blogPost'] as const)[n], id:String(item.id), createdAt:item.createdAt??'', pinned:n===0&&item.pinned===true, value:item});
+  const sources = [
+    { collection: "posts", kind: "post" },
+    { collection: "events", kind: "event" },
+    { collection: "blog-posts", kind: "blogPost" },
+  ] as const;
+  const authorization = c.req.header("Authorization") ?? "";
+  // Older clients handle only posts, events, and articles.
+  const includeResources = c.req.query("includeResources") === "true" && !c.req.query("orgId") && !c.req.query("hashtag");
+  const [responses, resources] = await Promise.all([
+    Promise.all(sources.map(({ collection }) => app.request(`https://internal.invalid${BASE}/${collection}`, { headers: { Authorization: authorization } }))),
+    includeResources ? kv.get("resources") : [],
+  ]);
+  if (responses.some(response => !response.ok)) return c.json({ error: "Unable to load feed" }, 503);
+  const collections = await Promise.all(responses.map(response => response.json())) as any[][];
+  const entries: TimelineItem[] = sources.flatMap(({ kind }, index) => collections[index].map(item => ({
+    kind,
+    id: String(item.id),
+    createdAt: item.createdAt ?? "",
+    pinned: kind === "post" && item.pinned === true,
+    value: item,
+  })));
+  if (Array.isArray(resources) && resources.length) {
+    const caller = await getCallerUser(authorization);
+    if (!caller) return c.json({ error: "Sign in to access FMCI Network" }, 401);
+    const blocked = new Set(await getBlockedIds(caller.id));
+    for (const resource of resources) {
+      if (!Number.isFinite(Date.parse(resource.createdAt)) || blocked.has(resource.createdBy)) continue;
+      const { id, title, type, category, img, description, submittedByName, createdBy, createdAt } = resource;
+      entries.push({ kind: "resource", id: String(id), createdAt, pinned: false,
+        value: { id, title, type, category, img, description, submittedByName, createdBy } });
+    }
+  }
   try { return c.json(paginateFeed(entries, { cursor:c.req.query('cursor'),limit:c.req.query('limit'),orgId:c.req.query('orgId'),hashtag:c.req.query('hashtag') })); }
   catch { return c.json({error:'Invalid feed pagination request'},400); }
 });

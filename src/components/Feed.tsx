@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import Stories from './Stories'
 import PeopleYouMayKnow from './PeopleYouMayKnow'
 import RecommendedResources from './RecommendedResources'
+import ResourceFeedCard, { type FeedResource } from './ResourceFeedCard'
 import { feedCarouselPosition } from '../lib/resourceSuggestions'
 const SettingsView = lazy(() => import('./SettingsView'))
 const SafetySupportView = lazy(() => import('./SafetySupportView'))
@@ -34,9 +35,10 @@ import { useUIStore } from '../store/ui'
 import { usePullToRefresh, RefreshIndicator } from '../hooks/usePullToRefresh'
 
 type FeedEntry =
-  | { kind: 'post'; ts: number; post: FeedPost }
-  | { kind: 'event'; ts: number; event: EventItem }
-  | { kind: 'blogPost'; ts: number; blogPost: BlogPost }
+  | { kind: 'post'; id: string; post: FeedPost }
+  | { kind: 'event'; id: string; event: EventItem }
+  | { kind: 'blogPost'; id: string; blogPost: BlogPost }
+  | { kind: 'resource'; id: string; resource: FeedResource }
 
 function PostSkeleton() {
   return (
@@ -121,12 +123,12 @@ function MainFeed() {
   const clearHashtag = useUIStore(s => s.clearHashtag)
   const primaryMinistryId = useUIStore(s => s.userProfile.primaryMinistryId)
 
-  type Page = { items: { kind: 'post' | 'event' | 'blogPost'; id: string; createdAt: string; value: unknown }[]; nextCursor: string | null }
+  type Page = { items: { kind: FeedEntry['kind']; id: string; createdAt: string; value: unknown }[]; nextCursor: string | null }
   const timeline = useInfiniteQuery({
     queryKey: ['timeline', filter === 'ministry' ? primaryMinistry?.id : null, activeHashtag],
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ limit: '20' })
+      const params = new URLSearchParams({ limit: '20', includeResources: 'true' })
       if (pageParam) params.set('cursor', pageParam)
       if (filter === 'ministry' && primaryMinistry) params.set('orgId', primaryMinistry.id)
       if (activeHashtag) params.set('hashtag', activeHashtag)
@@ -163,10 +165,11 @@ function MainFeed() {
     if (seen.has(key)) return false
     seen.add(key); return true
   }).map(item => {
-    const ts = Date.parse(item.createdAt) || 0
-    if (item.kind === 'post') return { kind: 'post', ts, post: adaptPost(item.value, 0) }
-    if (item.kind === 'event') return { kind: 'event', ts, event: item.value as EventItem }
-    return { kind: 'blogPost', ts, blogPost: item.value as BlogPost }
+    const id = item.id
+    if (item.kind === 'post') return { kind: 'post', id, post: adaptPost(item.value, 0) }
+    if (item.kind === 'event') return { kind: 'event', id, event: item.value as EventItem }
+    if (item.kind === 'resource') return { kind: 'resource', id, resource: item.value as FeedResource }
+    return { kind: 'blogPost', id, blogPost: item.value as BlogPost }
   })
 
   return (
@@ -250,11 +253,12 @@ function MainFeed() {
         const entry = merged[index]
         const showDiscovery = !isLoading && !isError && filter === 'network' && !activeHashtag
         return (
-          <Fragment key={entry ? `${entry.kind}-${entry.kind === 'post' ? entry.post.id : entry.kind === 'blogPost' ? entry.blogPost.id : entry.event.id}` : 'feed-end'}>
+          <Fragment key={entry ? `${entry.kind}-${entry.id}` : 'feed-end'}>
             {showDiscovery && index === feedCarouselPosition(merged.length, 3) && <RecommendedResources key={`resources-${suggestionsVersion}`} />}
             {showDiscovery && index === feedCarouselPosition(merged.length, 6) && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
             {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
+            {entry?.kind === 'resource' && <ResourceFeedCard resource={entry.resource} />}
             {entry?.kind === 'event' && (
               <div style={{ marginBottom: 'var(--feed-item-gap)', borderBottom: 'var(--feed-item-divider)' }}>
                 <EventCard event={entry.event} onChanged={loadEvents} onEdit={setEditingEvent} />

@@ -63,3 +63,17 @@ test("new arrivals after the first page wait for a refresh", () => {
   const next = paginateFeed([future, ...items], { cursor: first.nextCursor })
   assert.equal(next.items.length, 1)
 })
+
+test("resources join the network timeline in date order and stay out of filtered feeds", () => {
+  const resource = make("resource", {
+    kind: "resource",
+    createdAt: "2026-01-02T00:00:00Z",
+    value: { title: "#prayer resource" },
+  })
+  const items = [make("post"), resource]
+  const first = paginateFeed(items, { limit: "1" })
+  assert.deepEqual(first.items.map(item => item.id), ["resource"])
+  assert.deepEqual(paginateFeed(items, { cursor: first.nextCursor }).items.map(item => item.id), ["post"])
+  assert.deepEqual(paginateFeed(items, { orgId: "one" }).items.map(item => item.id), ["post"])
+  assert.deepEqual(paginateFeed(items, { hashtag: "prayer" }).items.map(item => item.id), ["post"])
+})

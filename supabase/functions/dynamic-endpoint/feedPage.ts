@@ -1,5 +1,5 @@
 export type TimelineItem = {
-  kind: "post" | "event" | "blogPost"
+  kind: "post" | "event" | "blogPost" | "resource"
   id: string
   createdAt: string
   pinned: boolean
@@ -37,6 +37,7 @@ export function paginateFeed(
   const filtered = items.filter(
     (i) =>
       time(i) <= snapshot &&
+      (i.kind !== "resource" || (!options.orgId && !tag)) &&
       (!options.orgId || i.value.orgId === options.orgId) &&
       (!tag ||
         String(i.value.content ?? i.value.body ?? i.value.title ?? "")
