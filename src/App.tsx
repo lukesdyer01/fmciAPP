@@ -166,6 +166,19 @@ function AppShell() {
     }
   }, [role, setAdminMode])
 
+  useEffect(() => {
+    const feature = new URLSearchParams(window.location.search).get('feature')
+    const target: Record<string, ActiveView> = {
+      ministries: 'orgs', events: 'events', groups: 'groups', prayer: 'prayer',
+    }
+    if (feature && target[feature]) {
+      setActiveView(target[feature])
+      const url = new URL(window.location.href)
+      url.searchParams.delete('feature')
+      window.history.replaceState(window.history.state, '', url)
+    }
+  }, [setActiveView])
+
   // If adminMode was somehow activated without a qualifying role, reset it
   useEffect(() => {
     if (adminMode && role === 'member') setAdminMode(false)

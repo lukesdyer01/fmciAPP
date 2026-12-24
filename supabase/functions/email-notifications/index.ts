@@ -176,6 +176,14 @@ Deno.serve(async (req) => {
         return Response.json({ error: "Test recipient is not configured" }, {
           status: 503,
         })
+      if (body.template === "welcome") {
+        if (to.toLowerCase() !== body.expectedRecipient) {
+          return Response.json({ error: "Test recipient mismatch" }, { status: 409 })
+        }
+        const providerId = await send(to, "welcome-preview-v1", "welcome",
+          "https://fmci.network/", "https://fmci.network/settings")
+        return Response.json({ ok: true, providerId })
+      }
       if (body.template === "onboarding") {
         if (to.toLowerCase() !== body.expectedRecipient) {
           return Response.json({ error: "Test recipient mismatch" }, { status: 409 })

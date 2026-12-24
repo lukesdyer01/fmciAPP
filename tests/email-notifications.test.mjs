@@ -321,3 +321,13 @@ test("signup mail requires a current superadmin and matching signup notice", asy
  assert.equal(await emailDestination(database({}, {network_signup_notifications:{id:"abc"}}),job),"https://fmci.network/?notification=abc")
  assert.equal(preferenceFor("signup"),"enabled")
 })
+
+test("completed onboarding welcome has accessible branded feature links and text", async () => {
+  const mail = notificationEmail("welcome", "https://fmci.network/", "https://fmci.network/settings")
+  for (const title of ["Ministry pages", "Events", "Groups", "Prayer requests"])
+    assert.ok(mail.text.includes(title) && mail.html.includes(title))
+  assert.match(mail.html, /alt="Four illustrations/)
+  assert.match(mail.html, /welcome-features\.png/)
+  assert.match(mail.html, /Explore FMCI Network/)
+  assert.match(mail.text, /Your participation helps/)
+})
