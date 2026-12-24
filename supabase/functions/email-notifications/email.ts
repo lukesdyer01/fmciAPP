@@ -13,6 +13,7 @@ export function notificationEmail(
   kind: string,
   destination: string,
   unsubscribe: string,
+  detail = "",
 ) {
   if (kind === "onboarding" || kind === "onboarding_followup") {
     const followup = kind === "onboarding_followup"
@@ -43,6 +44,11 @@ export function notificationEmail(
         </div></body></html>`,
     }
   }
+  if (kind === "performance") {
+    const subject = "FMCI Network · " + detail.split(" — ")[0]
+    const safe = detail.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+    return {subject,html:`<h1>FMCI Network</h1><p>${safe}</p><a href="${destination}">View System Performance</a><p><a href="${unsubscribe}">Unsubscribe from notification emails</a></p>`,text:`${detail}\n${destination}\nUnsubscribe: ${unsubscribe}`}
+  }
   const description =
     descriptions[kind] ?? "You have new activity on FMCI Network."
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,sans-serif;color:#222"><div style="max-width:560px;margin:32px auto;padding:32px;background:white;border-radius:12px"><h1 style="font-size:22px">FMCI Network</h1><p>${description}</p><p>Open FMCI Network to view it securely.</p><p style="margin:28px 0"><a href="${destination}" style="background:#172b4d;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">View notification</a></p><p style="font-size:12px;color:#555">Manage email preferences in your profile menu under Settings, or <a href="${unsubscribe}">unsubscribe from notification emails</a>.</p></div></body></html>`
@@ -57,7 +63,7 @@ export function retryState(attempts: number, ageMs: number) {
   return attempts >= 8 || ageMs >= 23 * 3600000 ? "failed" : "pending"
 }
 export function preferenceFor(kind: string) {
-  if (kind === "onboarding" || kind === "signup") return "enabled"
+  if (kind === "onboarding" || kind === "signup" || kind === "performance") return "enabled"
   return kind === "direct" || kind === "group"
     ? "messages"
     : kind === "mention"

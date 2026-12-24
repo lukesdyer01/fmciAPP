@@ -1,3 +1,4 @@
+import {useReady} from '../lib/performance'
 import { useState, useEffect } from 'react'
 import { api } from '../api-client/server'
 import { EventCard, type EventItem } from './EventCard'
@@ -14,6 +15,7 @@ export default function EventsView() {
   const [filter, setFilter] = useState('All')
   const [events, setEvents] = useState<EventItem[]>([])
   const [loading, setLoading] = useState(true)
+  useReady('events', !loading)
   const [showCreate, setShowCreate] = useState(false)
   const [showCreateSeries, setShowCreateSeries] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)

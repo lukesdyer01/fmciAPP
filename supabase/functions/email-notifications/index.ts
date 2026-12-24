@@ -146,8 +146,9 @@ Deno.serve(async (req) => {
       kind: string,
       destination: string,
       unsubscribe: string,
+      detail = "",
     ) => {
-      const mail = notificationEmail(kind, destination, unsubscribe)
+      const mail = notificationEmail(kind, destination, unsubscribe, detail)
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -282,7 +283,7 @@ Deno.serve(async (req) => {
             .gte("due_at", new Date(Date.now() - 900000).toISOString())
             .limit(1),
         )
-        if (recent?.length) {
+        if (job.kind !== "performance" && recent?.length) {
           await finish("pending", {
             attempts: job.attempts - 1,
             due_at: new Date(Date.now() + 900000).toISOString(),
@@ -296,6 +297,7 @@ Deno.serve(async (req) => {
           job.source_key === "onboarding:followup" ? "onboarding_followup" : job.kind,
           destination,
           unsub,
+          job.performance_message ?? "",
         )
         await finish("sent", {
           provider_id: providerId,

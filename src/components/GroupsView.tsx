@@ -1,3 +1,4 @@
+import {useReady} from '../lib/performance'
 import { signal } from '../lib/friction'
 import { useState, useEffect, useRef } from 'react'
 import Badge, { type BadgeVariant } from './Badge'
@@ -464,6 +465,7 @@ export default function GroupsView() {
   const [groups, setGroups] = useState<Group[]>([])
   const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
+  useReady('groups', !loading)
   const [showCreate, setShowCreate] = useState(false)
   const [joiningId, setJoiningId] = useState<string | null>(null)
 

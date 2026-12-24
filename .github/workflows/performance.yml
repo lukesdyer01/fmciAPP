@@ -1,0 +1,35 @@
+name: FMCI availability
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+    - cron: '19 11 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check website, API and deployment
+        env:
+          PROBE_KEY: ${{ secrets.PERF_PROBE_SECRET }}
+        run: node scripts/performance.mjs
+      - name: Daily Lighthouse mobile audit
+        if: github.event.schedule == '19 11 * * *' || github.event_name == 'workflow_dispatch'
+        run: npx --yes lighthouse@12.8.2 https://fmci.network/ --only-categories=performance --chrome-flags="--headless --no-sandbox" --output=json --output-path=./audit.json --quiet
+      - name: Record lab results
+        if: hashFiles('audit.json') != ''
+        env:
+          PROBE_KEY: ${{ secrets.PERF_PROBE_SECRET }}
+        run: node scripts/performance.mjs audit

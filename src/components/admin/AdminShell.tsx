@@ -1,3 +1,4 @@
+import PerformanceAdmin from './views/PerformanceAdmin'
 import FrictionAdmin, {useFriction} from './views/FrictionAdmin'
 import {summarize} from '../../lib/frictionReport'
 import BetaFeedbackAdmin from './views/BetaFeedbackAdmin'
@@ -18,11 +19,12 @@ import VerificationAdmin from './views/VerificationAdmin'
 import SettingsAdmin from './views/SettingsAdmin'
 import { useReports } from '../../api-client/moderation'
 
-export type AdminView = 'friction' | 'feedback' | 'dashboard' | 'members' | 'organizations' | 'groups' | 'content' | 'moderation' | 'events' | 'resources' | 'verification' | 'analytics' | 'settings'
+export type AdminView = 'performance' | 'friction' | 'feedback' | 'dashboard' | 'members' | 'organizations' | 'groups' | 'content' | 'moderation' | 'events' | 'resources' | 'verification' | 'analytics' | 'settings'
 
 const NAV: { id: AdminView; icon: string; label: string }[] = [
   { id: 'dashboard',     icon: '◈',  label: 'Dashboard' },
   { id: 'friction', icon: '⚠', label: 'User Friction' },
+  { id: 'performance', icon: '↗', label: 'System Performance' },
   { id: 'members',       icon: '👥', label: 'Members' },
   { id: 'organizations', icon: '🏛', label: 'Ministries' },
   { id: 'groups',        icon: '🫂', label: 'Groups' },
@@ -44,18 +46,19 @@ export default function AdminShell() {
   const { currentUser } = useAuth()
   const isSuperAdmin = currentUser?.platformRole === 'superadmin'
   const [activeView, setActiveView] = useState<AdminView>(() =>
+    isSuperAdmin && new URLSearchParams(window.location.search).get('admin') === 'performance' ? 'performance' :
     isSuperAdmin && new URLSearchParams(window.location.search).get('admin') === 'friction'
       ? 'friction' : 'dashboard'
   )
   useEffect(() => {
     const url = new URL(window.location.href)
-    if (url.searchParams.get('admin') === 'friction') {
+    if (['friction','performance'].includes(url.searchParams.get('admin') ?? '')) {
       url.searchParams.delete('admin')
       window.history.replaceState(window.history.state, '', url)
     }
   }, [])
   const [profile,setProfile]=useState('')
-  const restricted=['content','analytics','friction']
+  const restricted=['performance','content','analytics','friction']
   const visibleNav=isSuperAdmin?NAV:NAV.filter(item=>!restricted.includes(item.id))
   const selectedView=restricted.includes(activeView)&&!isSuperAdmin?'dashboard':activeView
   const {data:report}=useFriction(7,isSuperAdmin)
@@ -68,6 +71,7 @@ export default function AdminShell() {
   const view = (() => {
     switch (selectedView) {
       case 'dashboard':     return <Dashboard />
+      case 'performance': return <PerformanceAdmin />
       case 'friction': return <FrictionAdmin open={id=>{setProfile(id);setActiveView('members')}}/>
       case 'members': return <MembersAdmin focusId={profile} clearFocus={()=>setProfile('')} />
       case 'organizations': return <OrgsAdmin />

@@ -1,3 +1,4 @@
+import {useReady} from '../lib/performance'
 import { signal } from '../lib/friction'
 import MemberLocationFields from './MemberLocationFields'
 import { readMemberLocation, formatMemberLocation } from '../lib/memberLocation'
@@ -639,6 +640,7 @@ export default function OrgView() {
   const [typeFilter, setTypeFilter] = useState<string>('all')
   const [orgs, setOrgs] = useState<MyOrg[]>([])
   const [loading, setLoading] = useState(true)
+  useReady('orgs', !loading)
   const [showCreate, setShowCreate] = useState(false)
   const [managingOrg, setManagingOrg] = useState<MyOrg | null>(null)
   const [editingOrg, setEditingOrg] = useState<MyOrg | null>(null)

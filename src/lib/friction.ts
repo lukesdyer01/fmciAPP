@@ -1,3 +1,4 @@
+import {enableMetrics,measure} from './performance'
 import { Capacitor } from "@capacitor/core"
 import { supabase } from "./supabase"
 import { projectId } from "../../utils/supabase/info"
@@ -62,12 +63,16 @@ export function requestSignal(
   method: string,
   outcome: string,
   ms: number,
+  serverMs?:number,
 ) {
   const parts = path.split("?")[0].split("/")
   let area = parts[1]
   if (!routes.has(area) || parts.includes("active")) return
   if (area === "posts" && ["prayer", "testimonies"].includes(screen))
     area = screen
+  measure('api',ms,area)
+  measure('errors',outcome==='network'||outcome==='failed'?100:0,area)
+  if(serverMs!==undefined)measure('server',serverMs,area)
   const action =
     method === "GET"
       ? "read"
@@ -107,6 +112,7 @@ export function monitor() {
     if(user?.user_metadata?.onboarding_complete===false) screen='onboarding'
     token = session?.access_token ?? ""
     uid = user?.id ?? ""
+    enableMetrics(enabled && user?.user_metadata?.onboarding_complete!==false ? token : '')
     if (
       enabled &&
       event === "SIGNED_IN" &&

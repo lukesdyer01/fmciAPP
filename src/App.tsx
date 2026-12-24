@@ -161,7 +161,7 @@ function AppShell() {
   }, [currentUser?.id])
 
   useEffect(() => {
-    if (role === 'superadmin' && new URLSearchParams(window.location.search).get('admin') === 'friction') {
+    if (role === 'superadmin' && ['friction','performance'].includes(new URLSearchParams(window.location.search).get('admin') ?? '')) {
       setAdminMode(true)
     }
   }, [role, setAdminMode])

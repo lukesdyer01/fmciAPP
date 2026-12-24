@@ -1,3 +1,4 @@
+import {cleanSample, registerPerformance, collectCPU} from "./performance.ts";
 import { registerFriction, excluded } from "./friction.ts";
 import { visibleActiveMembers } from "./activeMembers.ts";
 import { registerEmailPreferences } from "./emailPreferences.ts";
@@ -37,16 +38,30 @@ const BASE = "/dynamic-endpoint";
 
 app.use("*", logger(console.log));
 app.use("*", async (c, next) => {
+  const start=performance.now();
   c.header('Cache-Control', 'private, no-store');
   await next();
+  c.header('X-FMCI-Duration',String(Math.round(performance.now()-start)));
 });
 app.use("/*", cors({
   origin: "*",
   allowHeaders: ["Content-Type", "Authorization", "X-Story-Caption"],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  exposeHeaders: ["Content-Length"],
+  exposeHeaders: ["Content-Length","X-FMCI-Duration"],
   maxAge: 600,
 }));
+
+app.post(`${BASE}/performance/probe`,async c=>{
+ const secret=Deno.env.get("PERF_PROBE_SECRET")
+ if(!secret||c.req.header("x-probe-key")!==secret)return c.json({},403)
+ const body=await c.req.json()
+ if(!Array.isArray(body)||!body.length||body.length>10)return c.json({},400)
+ const samples=body.map(r=>cleanSample(r,true))
+ if(samples.some(r=>!r))return c.json({},400)
+ const {error}=await kvClient().from('perf_samples').insert(samples)
+ if(!error&&samples.some(r=>r?.metric==='website'))await collectCPU(kvClient(),SUPABASE_URL(),SERVICE_KEY()).catch(()=>{})
+ return c.json({},error?500:200)
+})
 
 // Anonymous auth failures have no member identifiers or submitted fields.
 app.post(`${BASE}/friction/auth`, async c => {
@@ -92,6 +107,7 @@ async function getCallerUser(authHeader: string | undefined) {
   return await res.json();
 }
 
+registerPerformance(app,BASE,kvClient,getCallerUser,excluded);
 registerFriction(app,BASE,kvClient,getCallerUser,listAuthUsers);
 registerGroupChats(app, BASE, kvClient, getCallerUser, kv, sendPushToUser, membersBlocked);
 

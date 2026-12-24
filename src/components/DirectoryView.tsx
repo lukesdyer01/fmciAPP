@@ -1,3 +1,4 @@
+import {useReady} from '../lib/performance'
 import { signal } from '../lib/friction'
 import { useQuery } from '@tanstack/react-query'
 import ActiveMembersCarousel from './ActiveMembersCarousel'
@@ -59,6 +60,7 @@ export default function DirectoryView() {
   })
   const members = directory.data?.members ?? []
   const loading = directory.isPending
+  useReady('directory', directory.isSuccess)
   const loadMembers = () => directory.refetch()
 
   const { refreshing, pulling, distance } = usePullToRefresh(async () => { await Promise.all([loadMembers(), refreshActiveMembers()]) })

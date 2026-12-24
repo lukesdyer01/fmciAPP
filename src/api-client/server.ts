@@ -16,18 +16,19 @@ function recoverSession() {
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const started = Date.now()
+  let serverMs:number|undefined
   let outcome = 'network'
   try {
-    const result = await perform<T>(path, options, value => { outcome = value })
+    const result = await perform<T>(path, options, value => { outcome = value },ms=>{serverMs=ms})
     outcome = 'ok'
     return result
   } finally {
     if (typeof window !== 'undefined' && !options.signal?.aborted)
-      requestSignal(path,options.method?.toUpperCase() ?? 'GET',outcome,Date.now()-started)
+      requestSignal(path,options.method?.toUpperCase() ?? 'GET',outcome,Date.now()-started,serverMs)
   }
 }
 
-async function perform<T>(path:string, options:RequestInit, classify:(outcome:string)=>void): Promise<T> {
+async function perform<T>(path:string, options:RequestInit, classify:(outcome:string)=>void, timing:(ms:number)=>void): Promise<T> {
   const { data } = await supabase.auth.getSession()
   const publicRequest = (!options?.method || ['GET', 'HEAD'].includes(options.method.toUpperCase())) && ['/settings', '/health'].includes(path)
   if (!data.session && !publicRequest) throw new Error('Your session has ended. Please sign in again.')
@@ -50,8 +51,10 @@ async function perform<T>(path:string, options:RequestInit, classify:(outcome:st
     }
     res = await request(refreshed.data.session.access_token)
   }
+  const duration=res.headers.get('X-FMCI-Duration')
+  if(duration) timing(Number(duration))
   if (!res.ok) {
-    classify([401,403].includes(res.status)?'denied':res.status===400?'invalid':'failed')
+    classify([401,403].includes(res.status)?'denied':res.status<500?'invalid':'failed')
     if (res.status === 401) throw new Error('Your session could not be verified. Please sign out and sign in again.')
     let message = `Unable to complete this request (${res.status}). Please try again.`
     try {

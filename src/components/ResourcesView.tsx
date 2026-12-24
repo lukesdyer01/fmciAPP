@@ -1,3 +1,4 @@
+import {useReady} from '../lib/performance'
 import { useQueryClient } from '@tanstack/react-query'
 import SaveItemButton from './SaveItemButton'
 import YouTubePreview from './YouTubePreview'
@@ -172,6 +173,7 @@ export default function ResourcesView() {
   const [type, setType] = useState('All')
   const [resources, setResources] = useState<Resource[]>([])
   const [loading, setLoading] = useState(true)
+  useReady('resources', !loading)
   const [showCreate, setShowCreate] = useState(false)
   const [editingResource, setEditingResource] = useState<Resource | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)

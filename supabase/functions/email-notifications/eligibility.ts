@@ -3,6 +3,7 @@ export async function emailDestination(
   db: any,
   job: any,
 ): Promise<string | null> {
+  if (job.kind === "performance") return "https://fmci.network/?admin=performance"
   if (job.kind === "onboarding") return "https://fmci.network/"
   const kv = async (key: string) => {
     const { data, error } = await db
@@ -105,7 +106,7 @@ export async function emailDestination(
 
 export function eligibleForEmail(user: any, kind: string, now = Date.now()) {
   const meta = user?.user_metadata ?? {}
-  if (kind === "signup" && user?.app_metadata?.role !== "superadmin") return false
+  if (["signup","performance"].includes(kind) && user?.app_metadata?.role !== "superadmin") return false
   return Boolean(
     user?.email && user.email_confirmed_at &&
     meta.status !== "suspended" &&

@@ -1,3 +1,4 @@
+import {useReady} from '../lib/performance'
 import { lazy, Suspense } from 'react'
 import { useNetworkSettings } from '../api-client/features'
 const BetaFeedback = lazy(() => import('./BetaFeedback'))
@@ -137,6 +138,7 @@ function MainFeed() {
     getNextPageParam: page => page.nextCursor ?? undefined,
   })
   const isLoading = timeline.isPending, isError = timeline.isError
+  useReady('feed', !isLoading && !isError)
   const refreshAll = async () => {
     setSuggestionsVersion(version => version + 1)
     await Promise.all([
