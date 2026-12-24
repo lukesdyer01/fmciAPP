@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { optimizePostImage } from '../lib/postImage'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -225,6 +226,7 @@ export default function PostComposer({ type: initialType = 'post', allowTypeSele
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, optimized.blob, {
         upsert: false, contentType: optimized.blob.type || 'image/gif',
       })
+      signal('posts', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       setImage(data.publicUrl)

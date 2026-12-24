@@ -1,3 +1,4 @@
+import { monitor, signal } from './lib/friction'
 import { focusManager } from '@tanstack/react-query'
 import { App as NativeApp } from '@capacitor/app'
 import { PushNotifications } from '@capacitor/push-notifications'
@@ -9,6 +10,7 @@ import App from './App'
 import { ThemeProvider } from './providers/ThemeProvider'
 import './index.css'
 
+monitor()
 // Keep native polling aligned with the actual foreground state.
 if (Capacitor.isNativePlatform()) {
   focusManager.setEventListener(handleFocus => {
@@ -31,6 +33,7 @@ if (Capacitor.isNativePlatform()) {
 // Register before React/auth mounts so cold-start taps are retained in the URL.
 if (Capacitor.isNativePlatform()) {
   PushNotifications.addListener('pushNotificationActionPerformed', action => {
+    signal('notifications','open')
     const url = action.notification.data?.url
     if (typeof url !== 'string' || (!readMessageNotificationUrl(url, window.location.href) && !readGroupNotificationUrl(url, window.location.href))) return
     const destination = new URL(url, window.location.href)

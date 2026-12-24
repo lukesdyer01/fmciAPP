@@ -1,3 +1,4 @@
+import { registerFriction, excluded } from "./friction.ts";
 import { visibleActiveMembers } from "./activeMembers.ts";
 import { registerEmailPreferences } from "./emailPreferences.ts";
 import { visibleReactionNotifications } from "./reactionNotifications.ts";
@@ -47,6 +48,14 @@ app.use("/*", cors({
   maxAge: 600,
 }));
 
+// Anonymous auth failures have no member identifiers or submitted fields.
+app.post(`${BASE}/friction/auth`, async c => {
+  const action = (await c.req.json().catch(()=>null))?.action;
+  if (!["login","signup","forgot"].includes(action)) return c.json({},400);
+  const {error} = await kvClient().rpc("record_friction",{member:null,batch:[{area:action,action:"submit",outcome:"failed",platform:"unknown",ms:0}]});
+  return c.json({},error?500:200);
+});
+
 // Private community data requires a real, eligible member. Public policy pages
 // are static; only health and registration settings are public API endpoints.
 app.use(`${BASE}/*`, async (c, next) => {
@@ -58,7 +67,7 @@ app.use(`${BASE}/*`, async (c, next) => {
   if (!deletingSelf) {
     if (caller.user_metadata?.status === "suspended" || (caller.banned_until && new Date(caller.banned_until).getTime() > Date.now())) return c.json({ error: "Account access is restricted. Contact luke@dyerplex.com." }, 403);
     if (caller.user_metadata?.age13_confirmed !== true && caller.user_metadata?.age18_confirmed !== true) return c.json({ error: "Confirm you are at least 13 before continuing" }, 403);
-    if (caller.user_metadata?.onboarding_complete === false) return c.json({ error: "Complete signup before continuing" }, 403);
+    if (caller.user_metadata?.onboarding_complete === false && !(c.req.method === "POST" && c.req.path === `${BASE}/friction/events`)) return c.json({ error: "Complete signup before continuing" }, 403);
   }
   // Applies to creation AND edits, including nested article blocks and comments.
   // Reports are excluded so members can quote abusive content to moderators.
@@ -83,6 +92,7 @@ async function getCallerUser(authHeader: string | undefined) {
   return await res.json();
 }
 
+registerFriction(app,BASE,kvClient,getCallerUser,listAuthUsers);
 registerGroupChats(app, BASE, kvClient, getCallerUser, kv, sendPushToUser, membersBlocked);
 
 registerMemberTools(app, BASE, kvClient, getCallerUser);
@@ -376,16 +386,17 @@ const DEFAULT_PROFILE = {
 
 app.get(`${BASE}/health`, (c) => c.json({ status: "ok" }));
 
+function memberStatus(user: any) {
+  return user.user_metadata?.status === "suspended" ? "suspended" : user.confirmed_at ? "active" : "pending";
+}
+
 app.get(`${BASE}/members`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
   const users = await listAuthUsers();
-  const members = users
+  const active = users.filter((u: any) => memberStatus(u) === "active");
+  const members = active
     .filter((u: any) => u.id !== caller.id && u.user_metadata?.onboarding_complete !== false)
-    .filter((u: any) => {
-      const status = u.user_metadata?.status === "suspended" ? "suspended" : u.confirmed_at ? "active" : "pending";
-      return status === "active";
-    })
     .map((u: any) => ({
       id: u.id,
       name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "",
@@ -405,6 +416,7 @@ app.get(`${BASE}/members`, async (c) => {
       memberSince: u.user_metadata?.memberSince ?? "",
       createdAt: u.created_at,
     }));
+  if (c.req.query("includeTotal") === "1") return c.json({ members, activeTotal: active.length });
   return c.json(members);
 });
 
@@ -2606,8 +2618,7 @@ app.get(`${BASE}/admin/users`, async (c) => {
     location: u.user_metadata?.location ?? "",
     title: u.user_metadata?.title ?? "",
     avatarUrl: u.user_metadata?.avatar_url ?? u.user_metadata?.avatarUrl ?? "",
-    status: u.user_metadata?.status === "suspended" ? "suspended"
-           : u.confirmed_at ? "active" : "pending",
+    status: memberStatus(u),
     verified: !!u.user_metadata?.verified,
     fmciLeadershipRole: u.user_metadata?.fmciLeadershipRole ?? "",
     createdAt: u.created_at,
@@ -2865,7 +2876,7 @@ function pruneAnalytics<T>(events: T[], getTs: (e: T) => string): T[] {
 async function isExcludedFromAnalytics(authHeader: string | undefined): Promise<boolean> {
   if (!authHeader) return false;
   const caller = await getCallerUser(authHeader);
-  return !caller || caller.user_metadata?.analytics_opt_out === true || ["superadmin", "admin"].includes(callerRole(caller));
+  return excluded(caller);
 }
 
 app.post(`${BASE}/analytics/session`, async (c) => {
@@ -2929,11 +2940,11 @@ app.post(`${BASE}/analytics/heartbeat`, async (c) => {
 app.get(`${BASE}/analytics/active-users`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
-  if (!["superadmin", "admin"].includes(callerRole(caller))) return c.json({ error: "Forbidden" }, 403);
+  if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
 
   const cutoff = Date.now() - 5 * 60 * 1000;
   const users = await listAuthUsers();
-  const active = users
+  const active = users.filter((u:any)=>!excluded(u))
     .map((u: any) => ({ u, lastActiveAt: u.user_metadata?.lastActiveAt }))
     .filter(({ u, lastActiveAt }: any) => {
       const lastActiveMs = lastActiveAt ? new Date(lastActiveAt).getTime() : 0;
@@ -3021,11 +3032,15 @@ function buildAnalyticsSummary(sessions: any[], pageviews: any[]) {
 app.get(`${BASE}/analytics/summary`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
-  if (!["superadmin", "admin"].includes(callerRole(caller))) return c.json({ error: "Forbidden" }, 403);
+  if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
 
   const userId = c.req.query("userId");
   let sessions = pruneAnalytics(await kv.get("analytics_sessions") ?? [], (s: any) => s.lastSeenAt);
   let pageviews = pruneAnalytics(await kv.get("analytics_pageviews") ?? [], (p: any) => p.ts);
+  const hidden = new Set((await listAuthUsers()).filter(excluded).map((u:any)=>u.id));
+  sessions = sessions.filter((s:any)=>!hidden.has(s.userId));
+  const visibleSessions = new Set(sessions.map((s:any)=>s.sessionId));
+  pageviews = pageviews.filter((p:any)=>visibleSessions.has(p.sessionId));
   if (userId) {
     sessions = sessions.filter((s: any) => s.userId === userId);
     const sessionIds = new Set(sessions.map((s: any) => s.sessionId));
@@ -3041,7 +3056,7 @@ app.get(`${BASE}/analytics/summary`, async (c) => {
 app.get(`${BASE}/analytics/users`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
-  if (!["superadmin", "admin"].includes(callerRole(caller))) return c.json({ error: "Forbidden" }, 403);
+  if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
 
   const sessions = pruneAnalytics(await kv.get("analytics_sessions") ?? [], (s: any) => s.lastSeenAt).filter((s: any) => s.userId);
   const byUser = new Map<string, { sessions: number; pageViews: number; lastSeenAt: string }>();
@@ -3054,7 +3069,7 @@ app.get(`${BASE}/analytics/users`, async (c) => {
   }
 
   const users = await listAuthUsers();
-  const rows = [...byUser.entries()].map(([userId, stats]) => {
+  const rows = [...byUser.entries()].filter(([id])=>!excluded(users.find((u:any)=>u.id===id))).map(([userId, stats]) => {
     const u = users.find((x: any) => x.id === userId);
     return {
       userId,

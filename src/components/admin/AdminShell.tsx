@@ -1,3 +1,5 @@
+import FrictionAdmin, {useFriction} from './views/FrictionAdmin'
+import {summarize} from '../../lib/frictionReport'
 import BetaFeedbackAdmin from './views/BetaFeedbackAdmin'
 import { useState } from 'react'
 import { useUIStore } from '../../store/ui'
@@ -16,7 +18,7 @@ import VerificationAdmin from './views/VerificationAdmin'
 import SettingsAdmin from './views/SettingsAdmin'
 import { useReports } from '../../api-client/moderation'
 
-export type AdminView = 'feedback' | 'dashboard' | 'members' | 'organizations' | 'groups' | 'content' | 'moderation' | 'events' | 'resources' | 'verification' | 'analytics' | 'settings'
+export type AdminView = 'friction' | 'feedback' | 'dashboard' | 'members' | 'organizations' | 'groups' | 'content' | 'moderation' | 'events' | 'resources' | 'verification' | 'analytics' | 'settings'
 
 const NAV: { id: AdminView; icon: string; label: string }[] = [
   { id: 'dashboard',     icon: '◈',  label: 'Dashboard' },
@@ -28,6 +30,7 @@ const NAV: { id: AdminView; icon: string; label: string }[] = [
   { id: 'events',        icon: '📅', label: 'Events' },
   { id: 'resources',     icon: '📚', label: 'Resources' },
   { id: 'verification',  icon: '✓',  label: 'Verification' },
+  { id: 'friction', icon: '⚠', label: 'User Friction' },
   { id: 'analytics',     icon: '📊', label: 'Analytics' },
   { id: 'feedback', icon: '💬', label: 'Beta feedback' },
   { id: 'settings',      icon: '⚙', label: 'Settings' },
@@ -40,8 +43,12 @@ export default function AdminShell() {
   const editProfileOpen = useUIStore(s => s.editProfileOpen)
   const { currentUser } = useAuth()
   const isSuperAdmin = currentUser?.platformRole === 'superadmin'
-  const visibleNav = isSuperAdmin ? NAV : NAV.filter(item => item.id !== 'content')
-  const selectedView = activeView === 'content' && !isSuperAdmin ? 'dashboard' : activeView
+  const [profile,setProfile]=useState('')
+  const restricted=['content','analytics','friction']
+  const visibleNav=isSuperAdmin?NAV:NAV.filter(item=>!restricted.includes(item.id))
+  const selectedView=restricted.includes(activeView)&&!isSuperAdmin?'dashboard':activeView
+  const {data:report}=useFriction(7,isSuperAdmin)
+  const alerts=report?summarize(report,Date.now()-7*86400000,Date.now()).alerts.length:0
   // Reports are the one queue that goes stale badly, so the count rides in the
   // nav rather than waiting to be found.
   const { data: reports } = useReports()
@@ -50,7 +57,8 @@ export default function AdminShell() {
   const view = (() => {
     switch (selectedView) {
       case 'dashboard':     return <Dashboard />
-      case 'members':       return <MembersAdmin />
+      case 'friction': return <FrictionAdmin open={id=>{setProfile(id);setActiveView('members')}}/>
+      case 'members': return <MembersAdmin focusId={profile} clearFocus={()=>setProfile('')} />
       case 'organizations': return <OrgsAdmin />
       case 'groups':        return <GroupsAdmin />
       case 'content':       return <ContentAdmin />
@@ -116,6 +124,7 @@ export default function AdminShell() {
               >
                 <span style={{ fontSize: '15px', width: '20px', textAlign: 'center', flexShrink: 0 }}>{item.icon}</span>
                 <span style={{ flex: 1 }}>{item.label}</span>
+                {item.id === 'friction' && alerts>0 && <CountPill count={alerts}/>}
                 {item.id === 'moderation' && openReports > 0 && <CountPill count={openReports} />}
               </button>
             )
@@ -223,6 +232,7 @@ export default function AdminShell() {
                 color: active ? 'var(--color-gold)' : 'rgba(255,255,255,0.6)',
               }}>
                 <span>{item.icon}</span> {item.label}
+                {item.id === 'friction' && alerts>0 && <CountPill count={alerts}/>}
                 {item.id === 'moderation' && openReports > 0 && <CountPill count={openReports} />}
               </button>
             )

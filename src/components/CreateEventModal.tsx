@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useState, useRef } from 'react'
 import { api } from '../api-client/server'
 import { supabase } from '../lib/supabase'
@@ -47,6 +48,7 @@ export default function CreateEventModal({ orgId, orgName, seriesId, event, onCl
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('events', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       setImg(data.publicUrl)

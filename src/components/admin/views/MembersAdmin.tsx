@@ -918,7 +918,8 @@ function CommunityMembersError({ error, onRetry }: { error: string; onRetry: () 
 
 // ── Community Members (real Supabase users) ───────────────────────────────────
 
-function CommunityMembersTab() {
+type FocusProps={focusId?:string;clearFocus?:()=>void}
+function CommunityMembersTab({focusId,clearFocus}:FocusProps) {
   const { role: myRole } = useSupabaseRole()
   const [members, setMembers] = useState<Member[]>([])
   const [loading, setLoading] = useState(true)
@@ -929,6 +930,13 @@ function CommunityMembersTab() {
   const [createOpen, setCreateOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Member | null>(null)
   const [editingMember, setEditingMember] = useState<Member | null>(null)
+  useEffect(()=>{
+    if(!focusId||!members.length)return
+    const match=members.find(m=>m.id===focusId)
+    if(match)setEditingMember(match)
+    else setError('Member unavailable.')
+    clearFocus?.()
+  },[focusId,members,clearFocus])
 
   useEffect(() => { loadMembers() }, [])
 
@@ -1370,7 +1378,7 @@ function PlatformUsersTab() {
 
 // ── Root ──────────────────────────────────────────────────────────────────────
 
-export default function MembersAdmin() {
+export default function MembersAdmin(props:FocusProps) {
   const [tab, setTab] = useState<'community' | 'platform'>('community')
   return (
     <div>
@@ -1391,7 +1399,7 @@ export default function MembersAdmin() {
           </button>
         ))}
       </div>
-      {tab === 'community' ? <CommunityMembersTab /> : <PlatformUsersTab />}
+      {tab === 'community' ? <CommunityMembersTab {...props} /> : <PlatformUsersTab />}
     </div>
   )
 }

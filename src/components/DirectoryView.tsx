@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useQuery } from '@tanstack/react-query'
 import ActiveMembersCarousel from './ActiveMembersCarousel'
 import { MINISTRY_ROLES as FIVE_FOLD_ROLES, ADDITIONAL_ROLES } from '../core/types/ministryRoles'
@@ -51,12 +52,12 @@ export default function DirectoryView() {
     return () => media.removeEventListener('change', update)
   }, [])
   const directory = useQuery({
-    queryKey: ['directory', currentUser?.id],
-    queryFn: ({ signal }) => api<Member[]>('/members', { signal }),
+    queryKey: ['directory', currentUser?.id, 'withTotal'],
+    queryFn: ({ signal }) => api<{ members: Member[]; activeTotal: number }>('/members?includeTotal=1', { signal }),
     enabled: !!currentUser,
     staleTime: 120_000,
   })
-  const members = directory.data ?? []
+  const members = directory.data?.members ?? []
   const loading = directory.isPending
   const loadMembers = () => directory.refetch()
 
@@ -80,6 +81,12 @@ export default function DirectoryView() {
     additionalFilter !== 'All Additional Roles',
   ].filter(Boolean).length
 
+  useEffect(()=>{
+    if(!search.trim() || loading || directory.isError)return
+    const timer=setTimeout(()=>signal('directory','search',filtered.length?'ok':'empty'),600)
+    return ()=>clearTimeout(timer)
+  },[search,filtered.length,loading,directory.isError])
+
   function clearFilters() {
     setSearch('')
     setRegion('All Regions')
@@ -98,7 +105,7 @@ export default function DirectoryView() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
           <div>
-            <h1 style={{ margin: '0 0 2px', fontSize: '20px', fontWeight: 800, color: 'var(--color-navy-text)', fontFamily: 'var(--font-serif)' }}>Member Directory{!loading && <span style={{ marginLeft: '8px', fontSize: '16px', fontWeight: 600, color: 'var(--color-text-2)' }}>({members.length.toLocaleString()})</span>}</h1>
+            <h1 style={{ margin: '0 0 2px', fontSize: '20px', fontWeight: 800, color: 'var(--color-navy-text)', fontFamily: 'var(--font-serif)' }}>Member Directory{directory.data && <span style={{ marginLeft: '8px', fontSize: '16px', fontWeight: 600, color: 'var(--color-text-2)' }}>({directory.data.activeTotal.toLocaleString()} active)</span>}</h1>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-2)' }}>Verified FMCI members, leaders, and ministry partners worldwide</p>
           </div>
           {!isMobile && <div style={{ display: 'flex', gap: '6px' }}>
@@ -180,7 +187,9 @@ export default function DirectoryView() {
 
       {/* Results count */}
       <div style={{ fontSize: '13px', color: 'var(--color-text-2)', marginBottom: '12px', paddingLeft: '4px' }}>
-        Showing <strong>{filtered.length}</strong> verified members
+        {directory.isError ? 'Could not refresh the directory.' : !loading && (
+          <>Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? 'profile' : 'profiles'} · Excludes your own profile and unfinished signups</>
+        )}
       </div>
 
       {loading && (

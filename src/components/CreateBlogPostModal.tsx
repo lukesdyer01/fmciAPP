@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useRef, useState } from 'react'
 import { api } from '../api-client/server'
 import { supabase } from '../lib/supabase'
@@ -36,6 +37,7 @@ export default function CreateBlogPostModal({ post, onClose, onSaved }: {
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('blog', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       setThumbnailUrl(data.publicUrl)

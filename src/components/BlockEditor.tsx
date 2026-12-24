@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../providers/AuthProvider'
@@ -41,6 +42,7 @@ function ImageBlockFields({ block, onChange }: { block: Extract<BlogBlock, { typ
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('blog', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       onChange({ ...block, url: data.publicUrl })

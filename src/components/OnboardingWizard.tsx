@@ -1,9 +1,10 @@
+import { signal } from '../lib/friction'
 import { formatPhoneNumber } from '../lib/phone'
 import MemberLocationFields from './MemberLocationFields'
 import { readMemberLocation, formatMemberLocation } from '../lib/memberLocation'
 import AccountExitActions from './AccountExitActions'
 import { MINISTRY_ROLES, ADDITIONAL_ROLES } from '../core/types/ministryRoles'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import fmciLogo from '../imports/fmci-copy1280x400_orig.png'
@@ -21,6 +22,15 @@ const TOTAL_STEPS = 5
 
 export default function OnboardingWizard({ session }: { session: Session }) {
   const [step, setStep] = useState(1)
+  const started=useRef(Date.now())
+  const entered = useRef(Date.now())
+  useEffect(() => {
+    entered.current = Date.now()
+    signal('onboarding', 'step' + step, 'entered')
+  }, [step])
+  function recordStep() {
+    signal('onboarding', 'step' + step, 'ok', Date.now() - entered.current)
+  }
   const [avatarUrl, setAvatarUrl] = useState(session.user.user_metadata?.avatar_url ?? '')
   const [title, setTitle] = useState('')
   const [church, setChurch] = useState('')
@@ -54,14 +64,16 @@ export default function OnboardingWizard({ session }: { session: Session }) {
       const { error: saveError } = await supabase.auth.updateUser({ data: { avatar_url: data.publicUrl } })
       if (saveError) throw saveError
       setAvatarUrl(data.publicUrl)
+      signal('onboarding','upload')
     } catch (e: any) {
+      signal('onboarding','upload','failed')
       setError(e.message ?? 'Failed to upload image.')
     } finally {
       setUploading(false)
     }
   }
 
-  async function save() {
+  async function save(action='finish') {
     if (uploading) return
     setSaving(true); setError('')
     try {
@@ -78,10 +90,13 @@ export default function OnboardingWizard({ session }: { session: Session }) {
         },
       })
       if (error) throw error
+      recordStep()
+      signal('onboarding',action,'ok',Date.now()-started.current)
       // AuthGate's onAuthStateChange listener picks up the refreshed session
       // (a USER_UPDATED event) and stops rendering this wizard on its own —
       // no manual dismissal needed here.
     } catch (e: any) {
+      signal('onboarding',action,'failed')
       setError(e.message ?? 'Something went wrong.')
       setSaving(false)
     }
@@ -89,7 +104,7 @@ export default function OnboardingWizard({ session }: { session: Session }) {
 
   function next() {
     setError('')
-    if (step < TOTAL_STEPS) setStep(s => s + 1)
+    if (step < TOTAL_STEPS) { recordStep(); setStep(s => s + 1) }
     else save()
   }
 
@@ -274,7 +289,7 @@ export default function OnboardingWizard({ session }: { session: Session }) {
           </div>
           {step > 1 && (
             <button
-              onClick={save}
+              onClick={()=>save('skip')}
               disabled={saving}
               style={{
                 width: '100%', marginTop: '10px', padding: '8px', background: 'none', border: 'none',

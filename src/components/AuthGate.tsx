@@ -1,3 +1,4 @@
+import { authFailure } from '../lib/friction'
 import { queryClient } from '../api-client/queryClient'
 import MembershipAgeGate from './MembershipAgeGate'
 import RecoveryPasswordView from './RecoveryPasswordView'
@@ -85,6 +86,7 @@ function AuthForm({ onSession }: { onSession: (s: Session) => void }) {
         setMode('login')
       }
     } catch (err: any) {
+      authFailure(mode)
       setError(mode === 'signup' && /database error|invitation/i.test(err.message ?? '') ? 'Unable to create your account. Check your invitation code and invited email address, or ask the person who invited you for a new invitation.' : err.message ?? 'Something went wrong.')
     } finally {
       setLoading(false)

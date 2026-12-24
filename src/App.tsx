@@ -1,3 +1,4 @@
+import { page } from './lib/friction'
 import { lazy, Suspense } from 'react'
 const EditProfileModal = lazy(() => import('./components/EditProfileModal'))
 import { readMessageNotificationUrl, readGroupNotificationUrl } from './lib/messageNotification'
@@ -171,7 +172,7 @@ function AppShell() {
   }, [role])
 
   useEffect(() => {
-    if (role === 'member') trackPageView(activeView)
+    if (role === 'member') { page(activeView); trackPageView(activeView) }
   }, [activeView, role])
 
   if (adminMode && (role === 'superadmin' || role === 'admin')) return <AdminShell />

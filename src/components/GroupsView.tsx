@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useState, useEffect, useRef } from 'react'
 import Badge, { type BadgeVariant } from './Badge'
 import { useUIStore } from '../store/ui'
@@ -345,6 +346,7 @@ function CreateGroupModal({ group, onClose, onSaved }: { group?: Group; onClose:
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('groups', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       setImg(data.publicUrl)

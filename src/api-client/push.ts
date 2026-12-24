@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useMutation } from '@tanstack/react-query'
 import { Capacitor } from '@capacitor/core'
 import { PushNotifications } from '@capacitor/push-notifications'
@@ -17,6 +18,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 // is iOS's hard requirement for even offering push permission at all.
 export async function subscribeToPush(): Promise<void> {
   const permission = await Notification.requestPermission()
+  signal('push','permission',permission==='granted'?'ok':'denied')
   if (permission !== 'granted') throw new Error('Notification permission denied')
 
   const registration = await navigator.serviceWorker.ready
@@ -35,6 +37,7 @@ export async function subscribeToPush(): Promise<void> {
 async function subscribeToNativePush(): Promise<void> {
   const permStatus = await PushNotifications.checkPermissions()
   const finalStatus = permStatus.receive === 'prompt' ? await PushNotifications.requestPermissions() : permStatus
+  signal('push','permission',finalStatus.receive==='granted'?'ok':'denied')
   if (finalStatus.receive !== 'granted') throw new Error('Notification permission denied')
 
   await new Promise<void>((resolve, reject) => {

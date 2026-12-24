@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, useRef } from 'react'
 import { api } from '../api-client/server'
@@ -43,6 +44,7 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('resources', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       setImg(data.publicUrl)

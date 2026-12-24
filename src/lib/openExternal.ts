@@ -1,3 +1,4 @@
+import { signal } from './friction'
 import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 
@@ -7,7 +8,7 @@ import { Browser } from '@capacitor/browser'
 export function openExternal(url: string) {
   if (!url) return
   if (Capacitor.isNativePlatform()) {
-    Browser.open({ url })
+    void Browser.open({ url }).then(()=>signal('resources','open'),()=>signal('resources','open','failed'))
   } else {
     window.open(url, '_blank', 'noopener,noreferrer')
   }

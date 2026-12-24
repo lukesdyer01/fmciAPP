@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import { formatPhoneNumber } from '../lib/phone'
 import MemberLocationFields from './MemberLocationFields'
 import { readMemberLocation, formatMemberLocation } from '../lib/memberLocation'
@@ -161,6 +162,7 @@ export default function EditProfileModal() {
         upsert: true,
         contentType: file.type || 'image/jpeg',
       })
+      signal('profile', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       set(key, data.publicUrl)
@@ -216,12 +218,14 @@ export default function EditProfileModal() {
         memberSince: draft.memberSince,
         primaryMinistryId: draft.primaryMinistryId,
       })
+      signal('profile','save')
       setStatus('saved')
       setTimeout(() => {
         setStatus('idle')
         setEditProfileOpen(false)
       }, 900)
     } catch {
+      signal('profile','save','failed')
       setStatus('idle')
     }
   }

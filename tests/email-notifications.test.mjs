@@ -278,3 +278,46 @@ test("email preferences remain caller scoped and never accept unsubscribe tokens
     replies: true,
   })
 })
+
+test("onboarding email links to sign-in and explains all five steps", async () => {
+  const link = await emailDestination(null, { kind: "onboarding" })
+  assert.equal(link, "https://fmci.network/")
+  const mail = notificationEmail("onboarding", link, "https://example.org/unsub")
+  for (const body of [mail.html, mail.text]) {
+    for (const phrase of [link, "Forgot password?", "photo is optional", "Add your church or organization, location and the year you joined FMCI.", "contacted", "five-fold", "Finish", "https://example.org/unsub"])
+      assert.ok(body.includes(phrase))
+  }
+  assert.equal(preferenceFor("onboarding"), "enabled")
+})
+
+test("only incomplete eligible accounts receive reminders after five minutes", async () => {
+  const { eligibleForEmail } = await load("../supabase/functions/email-notifications/eligibility.ts")
+  const now = Date.parse("2026-12-24T12:00:00Z")
+  const meta = { age13_confirmed: true, onboarding_complete: false }
+  const user = { email: "test@example.org", email_confirmed_at: new Date(now - 300000).toISOString(), user_metadata: meta }
+  const eligible = (changes = {}) => eligibleForEmail({ ...user, ...changes }, "onboarding", now)
+  assert.ok(eligible())
+  assert.equal(eligibleForEmail(user, "direct", now), false)
+  assert.equal(eligibleForEmail(user, "onboarding", now - 1), false)
+  assert.equal(eligible({ email_confirmed_at: null }), false)
+  assert.equal(eligible({ banned_until: new Date(now + 1000).toISOString() }), false)
+  for (const change of [{ onboarding_complete: true }, { onboarding_complete: undefined }, { status: "suspended" }, { age13_confirmed: false }])
+    assert.equal(eligible({ user_metadata: { ...meta, ...change } }), false)
+})
+
+test("the follow-up is a distinct reminder with the same completion steps", () => {
+  const mail = notificationEmail("onboarding_followup", "https://fmci.network/", "https://example.org/unsub")
+  assert.match(mail.subject, /reminder/)
+  assert.match(mail.text, /still unfinished/)
+  assert.match(mail.html, /select Finish/)
+})
+
+test("signup mail requires a current superadmin and matching signup notice", async () => {
+ const { eligibleForEmail } = await load("../supabase/functions/email-notifications/eligibility.ts")
+ const user={email:"operator@example.org",email_confirmed_at:"2026-11-01",user_metadata:{age13_confirmed:true}}
+ for(const role of ["member","admin","superadmin"])assert.equal(eligibleForEmail({...user,app_metadata:{role}},"signup"),role==="superadmin")
+ const job={recipient_id:"s",actor_id:"a",kind:"signup",source_key:"signup:abc"}
+ assert.equal(await emailDestination(database(),job),null)
+ assert.equal(await emailDestination(database({}, {network_signup_notifications:{id:"abc"}}),job),"https://fmci.network/?notification=abc")
+ assert.equal(preferenceFor("signup"),"enabled")
+})

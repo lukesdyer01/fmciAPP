@@ -3,6 +3,7 @@ export async function emailDestination(
   db: any,
   job: any,
 ): Promise<string | null> {
+  if (job.kind === "onboarding") return "https://fmci.network/"
   const kv = async (key: string) => {
     const { data, error } = await db
       .from("kv_store_5bb4c08d")
@@ -16,6 +17,12 @@ export async function emailDestination(
   const blocked = (a: string, b: string) =>
     (blocks[a] ?? []).includes(b) || (blocks[b] ?? []).includes(a)
   if (blocked(job.recipient_id, job.actor_id)) return null
+  if (job.kind === "signup") {
+    const { data, error } = await db.from("network_signup_notifications").select("id")
+      .eq("id", job.source_key.slice(7)).eq("recipient_id", job.recipient_id).eq("actor_id", job.actor_id).maybeSingle()
+    if (error) throw error
+    return data ? `https://fmci.network/?notification=${data.id}` : null
+  }
   if (job.kind === "group") {
     if ((await kv("group_messages_enabled")) !== 1) return null
     const { data: me, error } = await db
@@ -94,4 +101,18 @@ export async function emailDestination(
       return null
   }
   return `https://fmci.network/?notification=${encodeURIComponent(notice.id)}`
+}
+
+export function eligibleForEmail(user: any, kind: string, now = Date.now()) {
+  const meta = user?.user_metadata ?? {}
+  if (kind === "signup" && user?.app_metadata?.role !== "superadmin") return false
+  return Boolean(
+    user?.email && user.email_confirmed_at &&
+    meta.status !== "suspended" &&
+    (meta.age13_confirmed === true || meta.age18_confirmed === true) &&
+    (!user.banned_until || Date.parse(user.banned_until) <= now) &&
+    (kind === "onboarding"
+      ? meta.onboarding_complete === false && Date.parse(user.email_confirmed_at) <= now - 5 * 60_000
+      : meta.onboarding_complete !== false)
+  )
 }

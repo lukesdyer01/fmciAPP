@@ -1,3 +1,4 @@
+import { signal } from '../lib/friction'
 import MemberLocationFields from './MemberLocationFields'
 import { readMemberLocation, formatMemberLocation } from '../lib/memberLocation'
 import { useState, useEffect, useRef } from 'react'
@@ -123,6 +124,7 @@ function CreateOrgForm({ onCreated }: { onCreated: () => void }) {
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('orgs', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       set('img', data.publicUrl)
@@ -232,6 +234,7 @@ function EditOrgModal({ org, onClose, onSaved }: { org: MyOrg; onClose: () => vo
       const { error: uploadErr } = await supabase.storage.from('avatars').upload(path, file, {
         upsert: true, contentType: file.type || 'image/jpeg',
       })
+      signal('orgs', 'upload', uploadErr ? 'failed' : 'ok')
       if (uploadErr) throw uploadErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       set('img', data.publicUrl)

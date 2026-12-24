@@ -1,7 +1,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.49.8"
 import { Webhook } from "npm:svix@1.42.0"
 import { notificationEmail, preferenceFor, retryState } from "./email.ts"
-import { emailDestination } from "./eligibility.ts"
+import { emailDestination, eligibleForEmail } from "./eligibility.ts"
 const db = () =>
   createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -175,6 +175,14 @@ Deno.serve(async (req) => {
         return Response.json({ error: "Test recipient is not configured" }, {
           status: 503,
         })
+      if (body.template === "onboarding") {
+        if (to.toLowerCase() !== body.expectedRecipient) {
+          return Response.json({ error: "Test recipient mismatch" }, { status: 409 })
+        }
+        const providerId = await send(to, "onboarding-preview-v2", "onboarding",
+          "https://fmci.network/", "https://fmci.network/settings")
+        return Response.json({ ok: true, providerId })
+      }
       const id = await send(
         to,
         "setup-test-v1",
@@ -217,16 +225,8 @@ Deno.serve(async (req) => {
           job.recipient_id,
         )
         if (error) throw error
-        const user: any = auth.user,
-          meta = user?.user_metadata ?? {}
-        if (
-          !user?.email ||
-          !user.email_confirmed_at ||
-          meta.status === "suspended" ||
-          (meta.age13_confirmed !== true && meta.age18_confirmed !== true) ||
-          meta.onboarding_complete === false ||
-          (user.banned_until && Date.parse(user.banned_until) > Date.now())
-        ) {
+        const user: any = auth.user
+        if (!eligibleForEmail(user, job.kind)) {
           await finish("skipped")
           skipped++
           continue
@@ -293,7 +293,7 @@ Deno.serve(async (req) => {
         const providerId = await send(
           user.email,
           job.id,
-          job.kind,
+          job.source_key === "onboarding:followup" ? "onboarding_followup" : job.kind,
           destination,
           unsub,
         )

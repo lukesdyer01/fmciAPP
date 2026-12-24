@@ -1,3 +1,4 @@
+import { requestSignal } from '../lib/friction'
 import { supabase } from '../lib/supabase'
 import { publicAnonKey } from '../../utils/supabase/info'
 
@@ -13,7 +14,20 @@ function recoverSession() {
   return recovery
 }
 
-export async function api<T = unknown>(path: string, options?: RequestInit): Promise<T> {
+export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
+  const started = Date.now()
+  let outcome = 'network'
+  try {
+    const result = await perform<T>(path, options, value => { outcome = value })
+    outcome = 'ok'
+    return result
+  } finally {
+    if (typeof window !== 'undefined' && !options.signal?.aborted)
+      requestSignal(path,options.method?.toUpperCase() ?? 'GET',outcome,Date.now()-started)
+  }
+}
+
+async function perform<T>(path:string, options:RequestInit, classify:(outcome:string)=>void): Promise<T> {
   const { data } = await supabase.auth.getSession()
   const publicRequest = (!options?.method || ['GET', 'HEAD'].includes(options.method.toUpperCase())) && ['/settings', '/health'].includes(path)
   if (!data.session && !publicRequest) throw new Error('Your session has ended. Please sign in again.')
@@ -37,6 +51,7 @@ export async function api<T = unknown>(path: string, options?: RequestInit): Pro
     res = await request(refreshed.data.session.access_token)
   }
   if (!res.ok) {
+    classify([401,403].includes(res.status)?'denied':res.status===400?'invalid':'failed')
     if (res.status === 401) throw new Error('Your session could not be verified. Please sign out and sign in again.')
     let message = `Unable to complete this request (${res.status}). Please try again.`
     try {
