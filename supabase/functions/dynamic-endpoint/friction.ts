@@ -34,6 +34,16 @@ export function validEvent(e: any) {
     Object.keys(e).length === 5
   )
 }
+// Match /settings defaults. Never suppress a shared endpoint such as /posts.
+const flags = ["photo_stories_enabled", "group_messages_enabled", "saved_posts_enabled"]
+const gatedAreas = ["stories", "group-conversations", "saved"]
+export function disabledAreas(settings: { key: string; value: unknown }[]) {
+  const values = new Map(settings.map(({ key, value }) => [key, value]))
+  return gatedAreas.filter((_, i) =>
+    i === 0 ? values.get(flags[i]) === false : values.get(flags[i]) !== 1,
+  )
+}
+
 export function registerFriction(
   app: any,
   base: string,
@@ -46,6 +56,9 @@ export function registerFriction(
     if (error) throw error
     return data
   }
+  const disabled = async (client: any) => disabledAreas(await read(
+    client.from("kv_store_5bb4c08d").select("key,value").in("key", flags),
+  ))
   app.post(base + "/friction/events", async (c: any) => {
     const user = await caller(c.req.header("Authorization"))
     const batch = await c.req.json().catch(() => null)
@@ -62,7 +75,11 @@ export function registerFriction(
       batch.some((e) => e.area !== "onboarding")
     )
       return c.json({}, 403)
-    await read(db().rpc("record_friction", { member: user.id, batch }))
+    const client = db()
+    // Older clients may still poll a disabled feature. Keep unrelated events.
+    const off = batch.some(e => gatedAreas.includes(e.area)) ? await disabled(client) : []
+    const visible = batch.filter(e => !off.includes(e.area))
+    if (visible.length) await read(client.rpc("record_friction", { member: user.id, batch: visible }))
     return c.json({})
   })
   app.use(base + "/admin/friction/*", async (c: any, next: any) => {
@@ -103,6 +120,7 @@ export function registerFriction(
       incomplete: u.user_metadata?.onboarding_complete === false,
     }))
     const ids = new Set(members.map((m: any) => m.uid))
+    const off = await disabled(client)
     const events: any[] = []
     let cursor
     for (let i = 0; i < 20; i++) {
@@ -112,6 +130,7 @@ export function registerFriction(
         .gte("at", since)
         .order("id", { ascending: false })
         .limit(1000)
+      for (const area of off) query = query.neq("area", area)
       if (cursor) query = query.lt("id", cursor)
       const rows = await read(query)
       for (const { friction_reviews, ...row } of rows)

@@ -90,3 +90,25 @@ test("three distinct failures alert, recovery requires same member and action", 
   assert.ok(r.alerts.some((a) => a.startsWith("Critical")))
   assert.equal(summarize({ members, events }, 0, now, "web").rows.length, 0)
 })
+
+test("disabled features are omitted without losing genuine failures in the same batch", async () => {
+  const { disabledAreas } = await load("supabase/functions/dynamic-endpoint/friction.ts")
+  const settings = [{key:"photo_stories_enabled", value:false}]
+  assert.deepEqual(disabledAreas(settings), ["stories","group-conversations","saved"])
+  assert.deepEqual(disabledAreas([{key:"group_messages_enabled",value:1},{key:"saved_posts_enabled",value:1}]), [])
+  let ingest
+  const app = {post(path, fn){ if(path==="/friction/events") ingest=fn }, use(){}, get(){}}
+  const writes = []
+  const db = () => ({
+    from:()=>({select:()=>({in:()=>({data:settings})})}),
+    rpc:(_, {batch})=>{writes.push(batch);return {}},
+  })
+  registerFriction(app,"",db,async()=>({id:"member"}),null)
+  const send = batch=>ingest({req:{header(){},json:async()=>batch},json:(_,status=200)=>status})
+  const stories={...event,area:"stories",action:"read"}
+  assert.equal(await send([stories]),200)
+  assert.equal(await send([stories,event]),200)
+  settings[0].value=true
+  assert.equal(await send([stories]),200)
+  assert.deepEqual(writes,[[event],[stories]])
+})
