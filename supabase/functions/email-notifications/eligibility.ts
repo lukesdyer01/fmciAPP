@@ -4,7 +4,14 @@ export async function emailDestination(
   job: any,
 ): Promise<string | null> {
   if (job.kind === "welcome") return "https://fmci.network/"
-  if (job.kind === "performance") return "https://fmci.network/?admin=performance"
+  if (job.kind === "performance") {
+    const detail = job.performance_message ?? ""
+    if (
+      detail.startsWith("Alert — No external checks received for one hour") ||
+      detail.startsWith("Recovered — GitHub monitoring after")
+    ) return null
+    return "https://fmci.network/?admin=performance"
+  }
   if (job.kind === "onboarding") return "https://fmci.network/"
   const kv = async (key: string) => {
     const { data, error } = await db

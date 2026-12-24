@@ -127,6 +127,29 @@ test("activity reminders suppress read, deleted, reported and private inaccessib
     null,
   )
 })
+test("GitHub stale-check alerts and recovery emails are suppressed while other performance emails remain available", async () => {
+  assert.equal(
+    await emailDestination(null, {
+      kind: "performance",
+      performance_message: "Alert — No external checks received for one hour",
+    }),
+    null,
+  )
+  assert.equal(
+    await emailDestination(null, {
+      kind: "performance",
+      performance_message: "Recovered — GitHub monitoring after 62 minutes",
+    }),
+    null,
+  )
+  assert.equal(
+    await emailDestination(null, {
+      kind: "performance",
+      performance_message: "Alert — API p95 exceeded its threshold",
+    }),
+    "https://fmci.network/?admin=performance",
+  )
+})
 test("worker rejects unauthenticated calls and unsubscribe GET never changes preferences", async () => {
   let handler,
     writes = 0
