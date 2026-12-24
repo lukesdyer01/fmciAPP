@@ -137,3 +137,28 @@ test("performance test-alert handler queues only to the verified superadmin", as
  assert.equal(inserted.kind,'performance')
  assert.match(inserted.source_key,/^performance:test:/)
 })
+
+test("performance report keeps latest samples and email jobs in their correct response fields", async () => {
+  let handler
+  const samples = [{ metric: "api", value: 320, at: "2026-12-24T19:00:00Z", release: "" }]
+  const mail = [{ source_key: "performance:test:abc", state: "sent", delivery_state: "delivered", created_at: "2026-12-24T19:00:00Z" }]
+  const builder = (data) => {
+    const q = {
+      select() { return q }, eq() { return q }, order() { return q }, limit() { return q },
+      gte() { return q }, not() { return q }, in() { return q }, or() { return q },
+      then(resolve, reject) { return Promise.resolve({ data, error: null }).then(resolve, reject) },
+    }
+    return q
+  }
+  const db = () => ({
+    rpc: async () => ({ data: [], error: null }),
+    from: (table) => builder(table === "network_email_jobs" ? mail : samples),
+  })
+  const app = { use() {}, post() {}, put() {}, get: (path, fn) => { if (path.endsWith("/admin/performance/report")) handler = fn } }
+  const caller = async () => ({ id: "sa", app_metadata: { role: "superadmin" } })
+  const { registerPerformance } = await load("supabase/functions/dynamic-endpoint/performance.ts")
+  registerPerformance(app, "/x", db, caller, () => false)
+  const result = await handler({ req: { header: () => "", query: (key) => key === "days" ? "7" : "" }, json: (body) => body })
+  assert.deepEqual(result.latest, samples)
+  assert.deepEqual(result.mail, mail)
+})

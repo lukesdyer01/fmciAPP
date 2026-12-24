@@ -163,10 +163,6 @@ export function registerPerformance(
             .order("at", { ascending: false })
             .limit(100),
         ),
-        read(client.from("network_email_jobs")
-          .select("created_at,state,delivery_state,source_key,performance_message")
-          .eq("recipient_id",user.id).eq("kind","performance")
-          .order("created_at",{ascending:false}).limit(20)),
         read(
           client
             .from("perf_samples")
@@ -184,6 +180,10 @@ export function registerPerformance(
             .order("at", { ascending: false })
             .limit(300),
         ),
+        read(client.from("network_email_jobs")
+          .select("created_at,state,delivery_state,source_key,performance_message")
+          .eq("recipient_id",user.id).eq("kind","performance")
+          .order("created_at",{ascending:false}).limit(20)),
       ])
     return c.json({
       current,

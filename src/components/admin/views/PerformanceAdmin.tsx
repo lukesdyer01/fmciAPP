@@ -209,7 +209,7 @@ export default function PerformanceAdmin() {
         </div>
       </header>
       <p aria-live="polite" className="text-xs text-slate-300">
-        {feedback}{latestMail && <> · Last email {latestMail.source_key.includes(":test:") ? "test" : "alert"} {latestMail.delivery_state || latestMail.state} · {date(latestMail.created_at)}</>}
+        {feedback}{latestMail && <> · Last email {latestMail.source_key?.includes(":test:") ? "test" : "alert"} {latestMail.delivery_state || latestMail.state} · {date(latestMail.created_at)}</>}
       </p>
       <button
         className={
