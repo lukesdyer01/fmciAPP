@@ -124,6 +124,31 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
   }, [])
 
   const members = draft.members ?? []
+  const [transferringId, setTransferringId] = useState<string | null>(null)
+  const memberBusy = Boolean(transferringId || addingMember || removingId || leaderUpdatingId)
+  const eligibleAdmins = members.filter(m => m.role === 'admin' && m.userId !== currentUser?.id)
+
+  async function transferOwnership(member: OrgMember) {
+    const name = member.name || member.email || member.userId
+    const owner = members.find(m => m.role === 'owner')
+    const detail = owner ? ` ${owner.name || owner.email || 'The current owner'} will become an admin.` : ''
+    if (!window.confirm(`Make ${name} the owner of ${org.name}?${detail}`)) return
+    setTransferringId(member.userId)
+    setMemberMsg('')
+    try {
+      const updated = await api<Org>(`/admin/orgs/${org.id}/owner`, {
+        method: 'PUT', body: JSON.stringify({ userId: member.userId }),
+      })
+      setDraft(d => ({ ...d, members: updated.members }))
+      onMembersUpdated(updated)
+      setMemberMsg(`${name} is now the owner.`)
+    } catch (error) {
+      setMemberMsg(error instanceof Error ? `Error: ${error.message}` : 'Error transferring ownership.')
+    } finally {
+      setTransferringId(null)
+    }
+  }
+
   const filteredUsers = allUsers.filter(u =>
     !members.some(m => m.userId === u.id) && (
       memberSearch === '' ||
@@ -295,6 +320,9 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
 
         {tab === 'members' && (
           <>
+            {isSuperAdmin && !eligibleAdmins.length && (
+              <p className="text-xs text-white/60">To transfer ownership, another member must first be an admin of this ministry.</p>
+            )}
             {memberMsg && (
               <div style={{ fontSize: '12px', fontWeight: 600, color: memberMsg.startsWith('Error') ? '#fca5a5' : '#86efac', padding: '10px 14px', backgroundColor: memberMsg.startsWith('Error') ? 'rgba(248,113,113,0.08)' : 'rgba(134,239,172,0.08)', borderRadius: '8px', border: `1px solid ${memberMsg.startsWith('Error') ? 'rgba(248,113,113,0.2)' : 'rgba(134,239,172,0.2)'}` }}>{memberMsg}</div>
             )}
@@ -306,7 +334,7 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
                 {members.map(m => {
                   const rs = ROLE_STYLE[m.role] ?? ROLE_STYLE.moderator
                   return (
-                    <div key={m.userId} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div key={m.userId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', padding: '10px 12px', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
                       {m.avatarUrl
                         ? <img src={m.avatarUrl} alt={m.name} style={{ width: '32px', height: '32px', borderRadius: '7px', objectFit: 'cover', flexShrink: 0 }} />
                         : <div style={{ width: '32px', height: '32px', borderRadius: '7px', flexShrink: 0, backgroundColor: 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.5)', fontWeight: 800, fontSize: '12px' }}>{(m.name || m.email || '?').slice(0, 2).toUpperCase()}</div>
@@ -317,17 +345,23 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
                       </div>
                       <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '8px', backgroundColor: rs.bg, color: rs.color, textTransform: 'capitalize', flexShrink: 0 }}>{m.role}</span>
                       {m.canPostAsMinistry && <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '8px', backgroundColor: LEADER_STYLE.bg, color: LEADER_STYLE.color, flexShrink: 0 }}>Leader</span>}
+                      {isSuperAdmin && eligibleAdmins.includes(m) && (
+                        <button type="button" disabled={memberBusy} onClick={() => transferOwnership(m)}
+                          className="rounded-lg border border-current px-2 py-1 text-xs font-semibold text-[var(--color-gold)] disabled:opacity-50">
+                          {transferringId === m.userId ? 'Transferring…' : 'Make owner'}
+                        </button>
+                      )}
                       {isSuperAdmin && m.role !== 'owner' && m.role !== 'admin' && (
                         <button
                           onClick={() => void setMinistryLeader(m)}
-                          disabled={leaderUpdatingId === m.userId || removingId === m.userId}
+                          disabled={memberBusy}
                           style={{ background: 'none', border: '1px solid rgba(200,155,60,0.28)', borderRadius: '6px', cursor: 'pointer', color: 'var(--color-gold)', fontSize: '10px', fontWeight: 700, padding: '4px 7px', whiteSpace: 'nowrap', opacity: leaderUpdatingId === m.userId ? 0.5 : 1 }}
                         >{leaderUpdatingId === m.userId ? 'Saving…' : m.canPostAsMinistry ? 'Remove leader' : 'Make leader'}</button>
                       )}
                       {m.role !== 'owner' && (
                         <button
                           onClick={() => removeOrgMember(m.userId, m.name || m.email)}
-                          disabled={removingId === m.userId}
+                          disabled={memberBusy}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#f87171', fontSize: '14px', padding: '2px 6px', borderRadius: '4px', opacity: removingId === m.userId ? 0.5 : 1 }}
                           title="Remove"
                         >✕</button>
@@ -368,7 +402,7 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
                     <option value="moderator" style={{ backgroundColor: '#161b22' }}>Moderator</option>
                     <option value="admin" style={{ backgroundColor: '#161b22' }}>Admin</option>
                   </select>
-                  <button onClick={addOrgMember} disabled={addingMember} style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, var(--color-gold), var(--color-gold-light, #d4a017))', color: '#fff', fontSize: '13px', fontWeight: 800, cursor: addingMember ? 'default' : 'pointer', fontFamily: 'var(--font-sans)', opacity: addingMember ? 0.7 : 1, whiteSpace: 'nowrap' }}>{addingMember ? 'Adding…' : 'Add'}</button>
+                  <button onClick={addOrgMember} disabled={memberBusy} style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, var(--color-gold), var(--color-gold-light, #d4a017))', color: '#fff', fontSize: '13px', fontWeight: 800, cursor: addingMember ? 'default' : 'pointer', fontFamily: 'var(--font-sans)', opacity: addingMember ? 0.7 : 1, whiteSpace: 'nowrap' }}>{addingMember ? 'Adding…' : 'Add'}</button>
                 </div>
               )}
             </div>

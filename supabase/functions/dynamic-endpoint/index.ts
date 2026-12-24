@@ -1014,6 +1014,26 @@ function orgRole(org: any, userId: string): string | undefined {
   return (Array.isArray(org.members) ? org.members : []).find((m: any) => m.userId === userId)?.role;
 }
 
+app.put(`${BASE}/admin/orgs/:id/owner`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (callerRole(caller) !== "superadmin") return c.json({ error: "Only superadmins can transfer ownership" }, 403);
+  const { id } = c.req.param();
+  const { userId } = await c.req.json();
+  const orgs = await kv.get("orgs") ?? SEED_ORGS;
+  const org = orgs.find((o: any) => o.id === id);
+  if (!org) return c.json({ error: "Ministry not found" }, 404);
+  if (typeof userId !== "string" || !userId || userId === caller.id || orgRole(org, userId) !== "admin") {
+    return c.json({ error: "Choose another admin of this ministry" }, 400);
+  }
+  const members = org.members.map((m: any) => {
+    if (m.userId === userId) return { ...m, role: "owner" };
+    return m.role === "owner" ? { ...m, role: "admin" } : m;
+  });
+  const updated = { ...org, members };
+  await kv.set("orgs", orgs.map((o: any) => o.id === id ? updated : o));
+  return c.json(await serializeOrg(updated, caller.id));
+});
+
 app.put(`${BASE}/admin/orgs/:id/members/:userId/leadership`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (callerRole(caller) !== "superadmin") return c.json({ error: "Only superadmins can designate ministry leaders" }, 403);
@@ -2559,6 +2579,8 @@ app.put(`${BASE}/orgs`, async (c) => {
   const updated = body.map((o: any) => {
     const prev = previous.find((p: any) => p.id === o.id);
     const { following, followerCount, followerIds, hasPendingRequest, pendingRequestCount, ...clean } = o;
+    // Membership changes belong exclusively to the dedicated routes.
+    clean.members = prev?.members ?? [];
     // If an admin edit changed an org's location/address, its cached geocode
     // is stale — clear it so /orgs/locations re-geocodes on the next request.
     if (prev && (prev.location !== clean.location || prev.address !== clean.address)) {
