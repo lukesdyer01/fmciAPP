@@ -191,7 +191,7 @@ export default function OnboardingWizard({ session }: { session: Session }) {
               </div>
               <MemberLocationFields value={memberLocation} onChange={setMemberLocation} dark />
               <div>
-                <label style={labelStyle}>Member Since</label>
+                <label style={labelStyle}>FMCI MEMBER SINCE</label>
                 <select value={memberSince} onChange={e => setMemberSince(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
                   <option value="">Not set</option>
                   {MEMBER_SINCE_YEARS.map(y => <option key={y} value={y}>{y}</option>)}

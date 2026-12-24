@@ -28,6 +28,7 @@ interface Report {
   }[]
   history: { metric: string; bucket: string; mean: number }[]
   approximate: boolean
+  mail:{created_at:string;state:string;delivery_state:string|null;source_key:string;performance_message:string}[]
 }
 const tabs = [
   "Overview",
@@ -95,7 +96,8 @@ export default function PerformanceAdmin() {
     [days, period] = useState(7),
     [device, filter] = useState(""),
     [trend, plot] = useState("api"),
-    [feedback, notify] = useState("")
+    [feedback, notify] = useState(""),
+    [sendingTest, setSendingTest] = useState(false)
   const q = useQuery({
     queryKey: ["performance", currentUser?.id, days, device],
     enabled: currentUser?.platformRole === "superadmin",
@@ -117,6 +119,7 @@ export default function PerformanceAdmin() {
       </div>
     )
   const active = data.incidents.filter((i) => !i.closed)
+  const latestMail = data.mail[0]
   const last = (k: string) => data.latest.find((r) => r.metric === k)
   const points = data.history.filter((p) => p.metric === trend)
   const max = Math.max(0.001, ...points.map((p) => p.mean))
@@ -124,7 +127,7 @@ export default function PerformanceAdmin() {
     !last("website") || Date.now() - Date.parse(last("website")!.at) > 3600000
   function tiles(keys: string[]) {
     return (
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3">
         {keys.map((k) => {
           const row = data!.current.find(
               (s) => s.metric === k && s.area === "all",
@@ -193,8 +196,21 @@ export default function PerformanceAdmin() {
           <button className={control} onClick={() => q.refetch()}>
             Refresh
           </button>
+          <button disabled={sendingTest} className={control} onClick={async()=>{
+            setSendingTest(true)
+            notify("Queueing test email…")
+            try {
+              await api("/admin/performance/test-alert",{method:"POST",body:"{}"})
+              notify("Test alert queued. Delivery status refreshes every minute.")
+              await q.refetch()
+            } catch { notify("Could not queue test alert.") }
+            finally { setSendingTest(false) }
+          }}>Send test alert</button>
         </div>
       </header>
+      <p aria-live="polite" className="text-xs text-slate-300">
+        {feedback}{latestMail && <> · Last email {latestMail.source_key.includes(":test:") ? "test" : "alert"} {latestMail.delivery_state || latestMail.state} · {date(latestMail.created_at)}</>}
+      </p>
       <button
         className={
           "w-full text-left " +

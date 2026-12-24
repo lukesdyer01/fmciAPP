@@ -3,6 +3,7 @@ export async function emailDestination(
   db: any,
   job: any,
 ): Promise<string | null> {
+  if (job.kind === "welcome") return "https://fmci.network/"
   if (job.kind === "performance") return "https://fmci.network/?admin=performance"
   if (job.kind === "onboarding") return "https://fmci.network/"
   const kv = async (key: string) => {

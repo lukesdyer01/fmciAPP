@@ -1,4 +1,4 @@
-import { page } from './lib/friction'
+import { page, signal } from './lib/friction'
 import { lazy, Suspense } from 'react'
 const EditProfileModal = lazy(() => import('./components/EditProfileModal'))
 import { readMessageNotificationUrl, readGroupNotificationUrl } from './lib/messageNotification'
@@ -172,6 +172,8 @@ function AppShell() {
       ministries: 'orgs', events: 'events', groups: 'groups', prayer: 'prayer',
     }
     if (feature && target[feature]) {
+      try { sessionStorage.setItem('fmci-welcome-feature', JSON.stringify({feature,at:Date.now()})) } catch {}
+      signal('welcome', 'featureOpen')
       setActiveView(target[feature])
       const url = new URL(window.location.href)
       url.searchParams.delete('feature')

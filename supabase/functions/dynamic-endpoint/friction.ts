@@ -14,7 +14,7 @@ const areas =
     " ",
   )
 const actions =
-  "step1 step2 step3 step4 step5 finish skip upload save submit search screen tap runtime navigation read create update delete comment react join send rsvp open permission".split(
+  "step1 step2 step3 step4 step5 finish skip upload save submit search screen tap runtime navigation read create update delete comment react join send rsvp open permission featureOpen featureAction".split(
     " ",
   )
 const outcomes =

@@ -76,6 +76,18 @@ export function registerPerformance(
       return c.json({ error: "Forbidden" }, 403)
     return next()
   })
+  app.post(base + "/admin/performance/test-alert", async (c: any) => {
+    const user = await caller(c.req.header("Authorization"))
+    if (user?.app_metadata?.role !== "superadmin") return c.json({ error: "Forbidden" }, 403)
+    const id = crypto.randomUUID()
+    const { error } = await db().from("network_email_jobs").insert({
+      recipient_id: user.id, actor_id: user.id, kind: "performance",
+      source_key: "performance:test:" + id, due_at: new Date().toISOString(),
+      performance_message: "Test alert — FMCI System Performance email delivery is working.",
+    })
+    if (error) return c.json({ error: "Could not queue test alert" }, 503)
+    return c.json({ ok: true, id })
+  })
   app.put(base + "/admin/performance/limits", async (c: any) => {
     const { metric, warning, critical } = await c.req.json()
     if (
@@ -113,7 +125,8 @@ export function registerPerformance(
         : now - days * 86400000
     const stats = (lo: number, hi: number) =>
       read(client.rpc("perf_report", { lo: iso(lo), hi: iso(hi), device }))
-    const [current, previous, history, limits, incidents, deploys, latest] =
+    const user = await caller(c.req.header("Authorization"))
+    const [current, previous, history, limits, incidents, deploys, latest, mail] =
       await Promise.all([
         stats(start, now),
         stats(start - (now - start), start),
@@ -150,6 +163,10 @@ export function registerPerformance(
             .order("at", { ascending: false })
             .limit(100),
         ),
+        read(client.from("network_email_jobs")
+          .select("created_at,state,delivery_state,source_key,performance_message")
+          .eq("recipient_id",user.id).eq("kind","performance")
+          .order("created_at",{ascending:false}).limit(20)),
         read(
           client
             .from("perf_samples")
@@ -176,6 +193,7 @@ export function registerPerformance(
       incidents,
       deploys,
       latest,
+      mail,
       approximate: days >= 30,
     })
   })

@@ -331,3 +331,12 @@ test("completed onboarding welcome has accessible branded feature links and text
   assert.match(mail.html, /Explore FMCI Network/)
   assert.match(mail.text, /Your participation helps/)
 })
+
+test("welcome is an enabled notification for completed profiles", async () => {
+  const { eligibleForEmail, emailDestination } = await load("../supabase/functions/email-notifications/eligibility.ts")
+  const user={email:"member@example.org",email_confirmed_at:"2026-11-01",user_metadata:{age13_confirmed:true,onboarding_complete:true}}
+  assert.equal(eligibleForEmail(user,"welcome"),true)
+  assert.equal(eligibleForEmail({...user,user_metadata:{...user.user_metadata,onboarding_complete:false}},"welcome"),false)
+  assert.equal(await emailDestination(null,{kind:"welcome"}),"https://fmci.network/")
+  assert.equal(preferenceFor("welcome"),"enabled")
+})

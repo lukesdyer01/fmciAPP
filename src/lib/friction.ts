@@ -66,6 +66,16 @@ export function requestSignal(
   serverMs?:number,
 ) {
   const parts = path.split("?")[0].split("/")
+  try {
+    const pending = JSON.parse(sessionStorage.getItem('fmci-welcome-feature') || 'null')
+    if (pending && Date.now()-pending.at < 7*86400000) {
+      const map:Record<string,string>={ministries:'orgs',events:'events',groups:'groups',prayer:'posts'}
+      if (parts[1]===map[pending.feature] && ['POST','PUT'].includes(method) && outcome==='ok') {
+        signal('welcome','featureAction')
+        sessionStorage.removeItem('fmci-welcome-feature')
+      }
+    }
+  } catch {}
   let area = parts[1]
   if (!routes.has(area) || parts.includes("active")) return
   if (area === "posts" && ["prayer", "testimonies"].includes(screen))

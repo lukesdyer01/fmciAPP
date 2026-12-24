@@ -40,6 +40,7 @@ function buildUserFromSession(session: ReturnType<typeof useSupabaseRole>['sessi
     welcomeDirectoryVisited: meta.welcomeDirectoryVisited === true,
     welcomeGuideEligible: meta.welcomeGuideEligible === true,
     welcomeGuideDismissed: meta.welcomeGuideDismissed === true,
+    welcomeChecklist: meta.welcomeChecklist && typeof meta.welcomeChecklist === 'object' ? meta.welcomeChecklist : {},
     additionalRoles: Array.isArray(meta.additionalRoles) ? meta.additionalRoles : [],
     communicationPrefs: Array.isArray(meta.communicationPrefs) ? meta.communicationPrefs : [],
     memberSince: meta.memberSince ?? null,

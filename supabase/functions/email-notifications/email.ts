@@ -76,7 +76,7 @@ export function retryState(attempts: number, ageMs: number) {
   return attempts >= 8 || ageMs >= 23 * 3600000 ? "failed" : "pending"
 }
 export function preferenceFor(kind: string) {
-  if (kind === "onboarding" || kind === "signup" || kind === "performance") return "enabled"
+  if (kind === "onboarding" || kind === "signup" || kind === "performance" || kind === "welcome") return "enabled"
   return kind === "direct" || kind === "group"
     ? "messages"
     : kind === "mention"

@@ -24,6 +24,7 @@ export interface User {
   welcomeGuideEligible?: boolean
   welcomeDirectoryVisited?: boolean
   welcomeGuideDismissed?: boolean
+  welcomeChecklist?: Record<string, boolean>
   additionalRoles: string[]
   communicationPrefs: string[]
   // Self-reported year the person considers themselves an FMCI member since

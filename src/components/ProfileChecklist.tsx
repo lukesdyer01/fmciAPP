@@ -33,10 +33,30 @@ export default function ProfileChecklist({ mobileWelcome = false }: { mobileWelc
   if (!currentUser || orgs === null || currentUser.welcomeGuideDismissed) return null
   if (mobileWelcome && (!currentUser.welcomeGuideEligible || currentUser.welcomeGuideDismissed)) return null
 
+  const mobileItems = [
+    { key: 'ministry', label: 'Explore Ministry Pages', view: 'orgs' as const },
+    { key: 'events', label: 'Find an event', view: 'events' as const },
+    { key: 'groups', label: 'Explore Groups', view: 'groups' as const },
+    { key: 'prayer', label: 'Visit Prayer Requests', view: 'prayer' as const },
+  ]
+  const completeMobileItem = async (key: string) => {
+    const welcomeChecklist = { ...(currentUser.welcomeChecklist ?? {}), [key]: true }
+    const { error } = await supabase.auth.updateUser({ data: { welcomeChecklist } })
+    if (!error) updateCurrentUser({ welcomeChecklist })
+  }
   const hasPosted = (posts ?? []).some(p => p.authorId === currentUser.id)
   const hasMinistry = orgs.some(o => o.members.some(m => m.userId === currentUser.id))
 
-  const items = [
+  const items = mobileWelcome
+    ? mobileItems.map(item => ({
+        done: currentUser.welcomeChecklist?.[item.key] === true,
+        label: item.label,
+        action: () => {
+          void completeMobileItem(item.key)
+          setActiveView(item.view)
+        },
+      }))
+    : [
     { done: !!currentUser.avatarUrl, label: 'Add a profile photo', action: () => setEditProfileOpen(true) },
     { done: !!currentUser.bio?.trim(), label: 'Write a short bio', action: () => setEditProfileOpen(true) },
     { done: !!(currentUser.title && currentUser.church && currentUser.location), label: 'Add your title, church & location', action: () => setEditProfileOpen(true) },

@@ -90,3 +90,24 @@ test("operational emails require current superadmin and use the dashboard link",
   )
   assert.ok(mail.text.includes(link) && !mail.html.includes("<test>"))
 })
+
+test("welcome engagement records successful feature actions without user content", () => {
+  const source=readFileSync('src/lib/friction.ts','utf8')
+  assert.match(source,/featureAction/)
+  assert.match(source,/outcome==='ok'/)
+  assert.doesNotMatch(source,/searchTerm|messageBody|formValue/)
+})
+
+test("performance test-alert handler queues only to the verified superadmin", async()=>{
+ let handler,inserted
+ const app={use(){},get(){},post:(path,fn)=>{if(path.endsWith('test-alert'))handler=fn},put(){}}
+ const db=()=>({from:()=>({insert:async row=>{inserted=row;return {error:null}}})})
+ const caller=async()=>({id:'sa',app_metadata:{role:'superadmin'}})
+ const {registerPerformance}=await load('supabase/functions/dynamic-endpoint/performance.ts')
+ registerPerformance(app,'/x',db,caller,()=>false)
+ const result=await handler({req:{header:()=>''},json:async()=>({}),json:(body)=>body})
+ assert.equal(result.ok,true)
+ assert.equal(inserted.recipient_id,'sa')
+ assert.equal(inserted.kind,'performance')
+ assert.match(inserted.source_key,/^performance:test:/)
+})
