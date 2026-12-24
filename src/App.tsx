@@ -160,6 +160,12 @@ function AppShell() {
     api('/orgs/fmci-bootstrap', { method: 'POST' }).catch(() => {})
   }, [currentUser?.id])
 
+  useEffect(() => {
+    if (role === 'superadmin' && new URLSearchParams(window.location.search).get('admin') === 'friction') {
+      setAdminMode(true)
+    }
+  }, [role, setAdminMode])
+
   // If adminMode was somehow activated without a qualifying role, reset it
   useEffect(() => {
     if (adminMode && role === 'member') setAdminMode(false)

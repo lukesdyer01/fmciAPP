@@ -1,7 +1,7 @@
 import FrictionAdmin, {useFriction} from './views/FrictionAdmin'
 import {summarize} from '../../lib/frictionReport'
 import BetaFeedbackAdmin from './views/BetaFeedbackAdmin'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/ui'
 import { useAuth } from '../../providers/AuthProvider'
 import EditProfileModal from '../EditProfileModal'
@@ -22,6 +22,7 @@ export type AdminView = 'friction' | 'feedback' | 'dashboard' | 'members' | 'org
 
 const NAV: { id: AdminView; icon: string; label: string }[] = [
   { id: 'dashboard',     icon: '◈',  label: 'Dashboard' },
+  { id: 'friction', icon: '⚠', label: 'User Friction' },
   { id: 'members',       icon: '👥', label: 'Members' },
   { id: 'organizations', icon: '🏛', label: 'Ministries' },
   { id: 'groups',        icon: '🫂', label: 'Groups' },
@@ -30,19 +31,29 @@ const NAV: { id: AdminView; icon: string; label: string }[] = [
   { id: 'events',        icon: '📅', label: 'Events' },
   { id: 'resources',     icon: '📚', label: 'Resources' },
   { id: 'verification',  icon: '✓',  label: 'Verification' },
-  { id: 'friction', icon: '⚠', label: 'User Friction' },
   { id: 'analytics',     icon: '📊', label: 'Analytics' },
   { id: 'feedback', icon: '💬', label: 'Beta feedback' },
   { id: 'settings',      icon: '⚙', label: 'Settings' },
 ]
 
 export default function AdminShell() {
-  const [activeView, setActiveView] = useState<AdminView>('dashboard')
+
   const setAdminMode = useUIStore(s => s.setAdminMode)
   const setEditProfileOpen = useUIStore(s => s.setEditProfileOpen)
   const editProfileOpen = useUIStore(s => s.editProfileOpen)
   const { currentUser } = useAuth()
   const isSuperAdmin = currentUser?.platformRole === 'superadmin'
+  const [activeView, setActiveView] = useState<AdminView>(() =>
+    isSuperAdmin && new URLSearchParams(window.location.search).get('admin') === 'friction'
+      ? 'friction' : 'dashboard'
+  )
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('admin') === 'friction') {
+      url.searchParams.delete('admin')
+      window.history.replaceState(window.history.state, '', url)
+    }
+  }, [])
   const [profile,setProfile]=useState('')
   const restricted=['content','analytics','friction']
   const visibleNav=isSuperAdmin?NAV:NAV.filter(item=>!restricted.includes(item.id))
@@ -241,6 +252,16 @@ export default function AdminShell() {
 
         {/* View content */}
         <div className="admin-content">
+          {isSuperAdmin && selectedView === 'dashboard' && (
+            <button onClick={() => setActiveView('friction')}
+              className="mb-5 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-300/5 p-4 text-left text-white hover:bg-amber-300/10">
+              <span>
+                <strong className="block text-base">User Friction</strong>
+                <span className="text-sm text-slate-300">Review failed actions and onboarding progress</span>
+              </span>
+              <span className="text-sm font-semibold text-amber-300">{alerts > 0 ? alerts + ' alerts · ' : ''}Open report →</span>
+            </button>
+          )}
           {view}
         </div>
       </div>
