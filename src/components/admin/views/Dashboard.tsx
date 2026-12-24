@@ -1,15 +1,12 @@
 import { useState, useEffect } from 'react'
 import { api } from '../../../api-client/server'
 
-const STATIC_STATS = [
-  { label: 'Posts This Week',    value: '—',    delta: 'Via feed activity',        icon: '📝', trend: 'up'   as const },
-  { label: 'Prayer Requests',    value: '—',    delta: 'Via feed activity',        icon: '🙏', trend: 'up'   as const },
-  { label: 'Flagged Content',    value: '0',    delta: 'Nothing flagged',          icon: '⚑',  trend: 'up'   as const },
-]
-
-const ACTIVITY = [
-  { type: 'join',   text: 'Activity log coming soon — new members, posts, and flags will appear here.', time: '', icon: '📋', color: '#60a5fa' },
-]
+interface DashboardSummary {
+  postsThisWeek: number
+  prayerRequests: number
+  unansweredPrayerRequests: number
+  openReports: number
+}
 
 function StatCard({ label, value, delta, icon, trend }: { label: string; value: string; delta: string; icon: string; trend: 'up' | 'warn' }) {
   return (
@@ -35,6 +32,8 @@ export default function Dashboard() {
   const [memberLoading, setMemberLoading] = useState(true)
   const [orgCount, setOrgCount] = useState<number | null>(null)
   const [pendingVerifCount, setPendingVerifCount] = useState<number | null>(null)
+  const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [summaryLoading, setSummaryLoading] = useState(true)
 
   function loadMembers() {
     setMemberLoading(true)
@@ -42,6 +41,14 @@ export default function Dashboard() {
       .then(users => setMemberCount(users.length))
       .catch(() => setMemberCount(null))
       .finally(() => setMemberLoading(false))
+  }
+
+  function loadSummary() {
+    setSummaryLoading(true)
+    api<DashboardSummary>('/admin/dashboard/summary')
+      .then(setSummary)
+      .catch(() => setSummary(null))
+      .finally(() => setSummaryLoading(false))
   }
 
   useEffect(() => {
@@ -52,9 +59,11 @@ export default function Dashboard() {
     api<{ status: string }[]>('/verification-requests')
       .then(reqs => setPendingVerifCount(reqs.filter(r => r.status === 'pending').length))
       .catch(() => setPendingVerifCount(null))
+    loadSummary()
   }, [])
 
   const memberValue = memberLoading ? '…' : memberCount === null ? '—' : String(memberCount)
+  const metricValue = (value: number | undefined) => summaryLoading ? '…' : value === undefined ? '—' : String(value)
 
   return (
     <div>
@@ -80,7 +89,27 @@ export default function Dashboard() {
           icon="✓"
           trend={pendingVerifCount !== null && pendingVerifCount > 0 ? 'warn' : 'up'}
         />
-        {STATIC_STATS.map((s, i) => <StatCard key={i} {...s} />)}
+        <StatCard
+          label="Posts This Week"
+          value={metricValue(summary?.postsThisWeek)}
+          delta={summary ? 'Since Monday (UTC)' : summaryLoading ? 'Loading activity' : 'Could not load'}
+          icon="📝"
+          trend="up"
+        />
+        <StatCard
+          label="Prayer Requests"
+          value={metricValue(summary?.prayerRequests)}
+          delta={summary ? `${summary.unansweredPrayerRequests} unanswered` : summaryLoading ? 'Loading requests' : 'Could not load'}
+          icon="🙏"
+          trend="up"
+        />
+        <StatCard
+          label="Flagged Content"
+          value={metricValue(summary?.openReports)}
+          delta={summary ? (summary.openReports > 0 ? 'Awaiting review' : 'Nothing flagged') : summaryLoading ? 'Loading reports' : 'Could not load'}
+          icon="⚑"
+          trend={summary && summary.openReports > 0 ? 'warn' : 'up'}
+        />
       </div>
 
       <div className="grid-aside-340" style={{ marginBottom: '20px' }}>

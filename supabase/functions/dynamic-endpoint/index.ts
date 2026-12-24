@@ -10,6 +10,7 @@ import { registerMemberTools } from "./memberTools.ts";
 import { geocodeQueries, geocodeOnCooldown } from "./mapLocations.ts";
 import { registerStories } from "./stories.ts";
 import { contentSafetyIssue } from "./contentSafety.ts";
+import { calculateDashboardMetrics } from "./dashboardMetrics.ts";
 import { Hono, type Context } from "npm:hono@4.11.7";
 import { cors } from "npm:hono@4.11.7/cors";
 import { logger } from "npm:hono@4.11.7/logger";
@@ -121,12 +122,19 @@ function callerRole(user: any): string {
 }
 
 async function listAuthUsers() {
-  const res = await fetch(`${SUPABASE_URL()}/auth/v1/admin/users?per_page=200`, {
-    headers: { Authorization: `Bearer ${SERVICE_KEY()}`, apikey: SERVICE_KEY() },
-  });
-  if (!res.ok) return [];
-  const data = await res.json();
-  return Array.isArray(data) ? data : (data.users ?? []);
+  const users: any[] = [];
+  const perPage = 200;
+  for (let page = 1; ; page++) {
+    const res = await fetch(
+      `${SUPABASE_URL()}/auth/v1/admin/users?page=${page}&per_page=${perPage}`,
+      { headers: { Authorization: `Bearer ${SERVICE_KEY()}`, apikey: SERVICE_KEY() } },
+    );
+    if (!res.ok) throw new Error("Unable to load member records");
+    const data = await res.json();
+    const batch = Array.isArray(data) ? data : (data.users ?? []);
+    users.push(...batch);
+    if (batch.length < perPage) return users;
+  }
 }
 
 async function setUserRole(userId: string, role: string) {
@@ -2641,6 +2649,23 @@ app.get(`${BASE}/admin/users`, async (c) => {
     lastSignIn: u.last_sign_in_at,
     confirmed: !!u.confirmed_at,
   })));
+});
+
+app.get(`${BASE}/admin/dashboard/summary`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!["superadmin", "admin"].includes(callerRole(caller))) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+  try {
+    const [posts, reports, users] = await Promise.all([
+      kv.get("posts"),
+      kv.get("content_reports"),
+      listAuthUsers(),
+    ]);
+    return c.json(calculateDashboardMetrics(posts ?? SEED_POSTS, reports ?? [], users, Date.now()));
+  } catch {
+    return c.json({ error: "Unable to load dashboard metrics" }, 503);
+  }
 });
 
 const FMCI_LEADERSHIP_ROLES = ["Apostolic Leadership Team", "Apostolic Council", "Apostolic Team Leader"];

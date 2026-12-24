@@ -98,6 +98,32 @@ test("welcome engagement records successful feature actions without user content
   assert.doesNotMatch(source,/searchTerm|messageBody|formValue/)
 })
 
+test("admin dashboard metrics count this UTC week, prayers and open reports while excluding TEST accounts", async () => {
+  const { calculateDashboardMetrics } = await load(
+    "supabase/functions/dynamic-endpoint/dashboardMetrics.ts",
+  )
+  const now = Date.parse("2026-12-24T19:00:00Z")
+  const result = calculateDashboardMetrics(
+    [
+      { id: "old", authorId: "member", type: "post", createdAt: "2026-12-20T23:59:59Z" },
+      { id: "this-week", authorId: "member", type: "post", createdAt: "2026-12-21T00:00:00Z" },
+      { id: "test-post", authorId: "test-user", type: "post", createdAt: "2026-12-24T10:00:00Z" },
+      { id: "prayer-open", authorId: "member", type: "prayer" },
+      { id: "prayer-answered", authorId: "member", type: "prayer", prayerStatus: "answered" },
+      { id: "prayer-test", authorId: "test-user", type: "prayer" },
+    ],
+    [{ status: "open" }, { status: "actioned" }, { status: "dismissed" }],
+    [{ id: "test-user", email: "qa-test@example.org", user_metadata: { full_name: "QA Test" } }],
+    now,
+  )
+  assert.deepEqual(result, {
+    postsThisWeek: 1,
+    prayerRequests: 2,
+    unansweredPrayerRequests: 1,
+    openReports: 1,
+  })
+})
+
 test("performance test-alert handler queues only to the verified superadmin", async()=>{
  let handler,inserted
  const app={use(){},get(){},post:(path,fn)=>{if(path.endsWith('test-alert'))handler=fn},put(){}}
