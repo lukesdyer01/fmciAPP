@@ -28,6 +28,22 @@ export default function BlogBlockRenderer({ blocks }: { blocks: BlogBlock[] }) {
             </figure>
           ) : null
         }
+        if (block.type === 'link') {
+          let href = ''
+          try {
+            const parsed = new URL(block.url)
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') href = parsed.href
+          } catch {
+            href = ''
+          }
+          return href ? (
+            <p key={i} style={{ margin: 0 }}>
+              <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-navy-mid)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+                {block.label.trim() || block.url}
+              </a>
+            </p>
+          ) : null
+        }
         return null
       })}
     </div>

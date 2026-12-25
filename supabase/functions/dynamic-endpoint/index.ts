@@ -1764,7 +1764,18 @@ app.delete(`${BASE}/resources/:id`, async (c) => {
 
 // ── Blog ─────────────────────────────────────────────────────────────────
 const BLOG_TAGS = ["Leadership", "Prophetic", "Creative", "Marketplace", "Newsletter", "Missions", "Discipleship", "Testimony", "Youth"];
-const BLOG_BLOCK_TYPES = ["heading", "paragraph", "image", "quote"];
+const BLOG_BLOCK_TYPES = ["heading", "paragraph", "image", "link", "quote"];
+
+function sanitizeBlogUrl(value: unknown): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
 
 function sanitizeBlogBlocks(blocks: any): any[] {
   if (!Array.isArray(blocks)) return [];
@@ -1772,7 +1783,9 @@ function sanitizeBlogBlocks(blocks: any): any[] {
     .filter((b: any) => b && BLOG_BLOCK_TYPES.includes(b.type))
     .map((b: any) => b.type === "image"
       ? { type: "image", url: String(b.url ?? ""), caption: String(b.caption ?? "") }
-      : { type: b.type, text: String(b.text ?? "") });
+      : b.type === "link"
+        ? { type: "link", label: String(b.label ?? "").trim(), url: sanitizeBlogUrl(b.url) }
+        : { type: b.type, text: String(b.text ?? "") });
 }
 
 const BLOG_REACTION_TYPES = ["amen", "pray", "heart"];

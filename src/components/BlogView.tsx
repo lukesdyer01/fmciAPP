@@ -67,6 +67,7 @@ function TagPill({ tag, active, onClick }: { tag: string; active: boolean; onCli
 export function BlogPostFeedCard({ post }: { post: BlogPost }) {
   const viewBlogPost = useUIStore(s => s.viewBlogPost)
   const snippet = snippetFor(post)
+  const feedCategory = post.tags.includes('Newsletter') ? 'Newsletter' : 'Blog Post'
 
   return (
     <div onClick={() => viewBlogPost(post.id)} style={{
@@ -84,8 +85,8 @@ export function BlogPostFeedCard({ post }: { post: BlogPost }) {
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '5px', padding: '2px 8px', borderRadius: '6px', backgroundColor: 'var(--color-gold-bg)', border: '1px solid var(--color-gold-border)' }}>
-          <span style={{ fontSize: '11px' }}>📝</span>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-gold)' }}>Blog Post</span>
+          <span style={{ fontSize: '11px' }}>{feedCategory === 'Newsletter' ? '✉️' : '📝'}</span>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-gold)' }}>{feedCategory}</span>
         </div>
         <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-text-1)', lineHeight: 1.3, marginBottom: '4px' }}>{post.title}</div>
         {snippet && (

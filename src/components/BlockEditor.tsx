@@ -7,17 +7,20 @@ export type BlogBlock =
   | { type: 'heading'; text: string }
   | { type: 'paragraph'; text: string }
   | { type: 'image'; url: string; caption?: string }
+  | { type: 'link'; label: string; url: string }
   | { type: 'quote'; text: string }
 
 const BLOCK_TYPES: { type: BlogBlock['type']; label: string; icon: string }[] = [
   { type: 'paragraph', label: 'Paragraph', icon: '¶' },
   { type: 'heading', label: 'Heading', icon: 'H' },
   { type: 'image', label: 'Image', icon: '🖼️' },
+  { type: 'link', label: 'Link', icon: '🔗' },
   { type: 'quote', label: 'Quote', icon: '❝' },
 ]
 
 function emptyBlock(type: BlogBlock['type']): BlogBlock {
   if (type === 'image') return { type: 'image', url: '', caption: '' }
+  if (type === 'link') return { type: 'link', label: '', url: '' }
   return { type, text: '' }
 }
 
@@ -135,6 +138,14 @@ export default function BlockEditor({ blocks, onChange }: { blocks: BlogBlock[];
                   placeholder="A quote worth pulling out…" rows={2} style={{ ...inputStyle, resize: 'vertical', fontStyle: 'italic' }} />
               )}
               {block.type === 'image' && <ImageBlockFields block={block} onChange={b => updateBlock(i, b)} />}
+              {block.type === 'link' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <input value={block.label} onChange={e => updateBlock(i, { ...block, label: e.target.value })}
+                    placeholder="Link text (e.g. Register for the event)" style={inputStyle} />
+                  <input type="url" value={block.url} onChange={e => updateBlock(i, { ...block, url: e.target.value })}
+                    placeholder="https://example.com" style={inputStyle} />
+                </div>
+              )}
             </div>
           )
         })}
