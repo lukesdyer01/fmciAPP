@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { api } from '../api-client/server'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../providers/AuthProvider'
+import { useSupabaseRole } from '../contexts/SupabaseRoleContext'
 import BlockEditor, { type BlogBlock } from './BlockEditor'
 import type { BlogPost } from './BlogView'
 
@@ -14,11 +15,14 @@ export default function CreateBlogPostModal({ post, onClose, onSaved }: {
   onSaved: () => void
 }) {
   const { currentUser } = useAuth()
+  const { role } = useSupabaseRole()
+  const canPublishAsFmci = !post && role === 'superadmin'
   const [title, setTitle] = useState(post?.title ?? '')
   const [date, setDate] = useState(post?.date ?? new Date().toISOString().slice(0, 10))
   const [thumbnailUrl, setThumbnailUrl] = useState(post?.thumbnailUrl ?? '')
   const [tags, setTags] = useState<string[]>(post?.tags ?? [])
   const [blocks, setBlocks] = useState<BlogBlock[]>(post?.blocks ?? [{ type: 'paragraph', text: '' }])
+  const [publishAsFmci, setPublishAsFmci] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -52,7 +56,7 @@ export default function CreateBlogPostModal({ post, onClose, onSaved }: {
     if (!title.trim()) { setErr('Title is required.'); return }
     setSaving(true); setErr('')
     try {
-      const payload = { title: title.trim(), date, blocks, thumbnailUrl, tags }
+      const payload = { title: title.trim(), date, blocks, thumbnailUrl, tags, ...(publishAsFmci && canPublishAsFmci ? { authorAsFmci: true } : {}) }
       if (post) {
         await api(`/blog-posts/${post.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
       } else {
@@ -124,6 +128,13 @@ export default function CreateBlogPostModal({ post, onClose, onSaved }: {
             <label style={labelStyle}>Date</label>
             <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} />
           </div>
+
+          {canPublishAsFmci && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px', border: '1px solid var(--color-border)', borderRadius: '10px', cursor: 'pointer' }}>
+              <input type="checkbox" checked={publishAsFmci} onChange={e => setPublishAsFmci(e.target.checked)} />
+              <span style={{ fontSize: '13px', color: 'var(--color-text-1)' }}>Publish as <strong>FMCI</strong></span>
+            </label>
+          )}
 
           <div>
             <label style={labelStyle}>Tags</label>

@@ -1798,8 +1798,8 @@ function serializeBlogPost(p: any, callerId: string, users: any[]) {
   });
   return {
     ...p,
-    authorName: u?.user_metadata?.full_name ?? u?.user_metadata?.name ?? "Unknown",
-    authorAvatarUrl: u?.user_metadata?.avatar_url ?? u?.user_metadata?.avatarUrl ?? "",
+    authorName: p.authorAsFmci ? "FMCI" : u?.user_metadata?.full_name ?? u?.user_metadata?.name ?? "Unknown",
+    authorAvatarUrl: p.authorAsFmci ? "" : u?.user_metadata?.avatar_url ?? u?.user_metadata?.avatarUrl ?? "",
     reactionCounts: { amen: amen.length, pray: pray.length, heart: heart.length },
     myReaction: amen.includes(callerId) ? "amen" : pray.includes(callerId) ? "pray" : heart.includes(callerId) ? "heart" : null,
     comments,
@@ -1819,6 +1819,7 @@ app.post(`${BASE}/blog-posts`, async (c) => {
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
   const body = await c.req.json();
   if (!body.title || !String(body.title).trim()) return c.json({ error: "Title is required" }, 400);
+  if (body.authorAsFmci === true && callerRole(caller) !== "superadmin") return c.json({ error: "Only super admins can publish as FMCI" }, 403);
   const posts = await kv.get("blog_posts") ?? [];
   const newPost = {
     id: `bp${Date.now()}`,
@@ -1828,6 +1829,7 @@ app.post(`${BASE}/blog-posts`, async (c) => {
     thumbnailUrl: body.thumbnailUrl ?? "",
     tags: Array.isArray(body.tags) ? body.tags.filter((t: any) => BLOG_TAGS.includes(t)) : [],
     authorId: caller.id,
+    authorAsFmci: body.authorAsFmci === true,
     createdAt: new Date().toISOString(),
     reactions: { amen: [], pray: [], heart: [] },
     comments: [],

@@ -28,6 +28,7 @@ export interface BlogPost {
   authorId: string
   authorName: string
   authorAvatarUrl: string
+  authorAsFmci?: boolean
   createdAt: string
   updatedAt?: string
   reactionCounts: { amen: number; pray: number; heart: number }
@@ -191,7 +192,7 @@ function BlogPostDetailView({ post: initialPost, onBack, onChanged }: { post: Bl
       <h1 style={{ margin: '0 0 12px', fontSize: '26px', fontWeight: 800, color: 'var(--color-text-1)', fontFamily: 'var(--font-serif)', lineHeight: 1.3 }}>{post.title}</h1>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '10px' }}>
-        <div onClick={() => openProfile(post.authorId)} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+        <div onClick={() => { if (!post.authorAsFmci) openProfile(post.authorId) }} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: post.authorAsFmci ? 'default' : 'pointer' }}>
           {post.authorAvatarUrl
             ? <img src={post.authorAvatarUrl} alt={post.authorName} style={{ width: '36px', height: '36px', borderRadius: '10px', objectFit: 'cover' }} />
             : <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'var(--color-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: '13px' }}>{(post.authorName || '?').slice(0, 2).toUpperCase()}</div>
@@ -429,7 +430,9 @@ export default function BlogView() {
                 <div style={{ fontSize: '13px', color: 'var(--color-text-2)', lineHeight: 1.5, flex: 1 }}>{snippetFor(post)}…</div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: 'auto', paddingTop: '6px' }}>
-                {post.authorAvatarUrl
+                {post.authorAsFmci
+                  ? <div style={{ width: '22px', height: '22px', borderRadius: '6px', backgroundColor: 'var(--color-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: '9px' }}>FM</div>
+                  : post.authorAvatarUrl
                   ? <img src={post.authorAvatarUrl} alt="" style={{ width: '22px', height: '22px', borderRadius: '6px', objectFit: 'cover' }} />
                   : <div style={{ width: '22px', height: '22px', borderRadius: '6px', backgroundColor: 'var(--color-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: '9px' }}>{(post.authorName || '?').slice(0, 2).toUpperCase()}</div>
                 }
