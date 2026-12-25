@@ -3232,9 +3232,9 @@ app.get(`${BASE}/feed`, async c => {
     const blocked = new Set(await getBlockedIds(caller.id));
     for (const resource of resources) {
       if (!Number.isFinite(Date.parse(resource.createdAt)) || blocked.has(resource.createdBy)) continue;
-      const { id, title, type, category, img, description, submittedByName, createdBy, createdAt } = resource;
+      const { id, title, type, category, img, url, description, submittedByName, createdBy, createdAt } = resource;
       entries.push({ kind: "resource", id: String(id), createdAt, pinned: false,
-        value: { id, title, type, category, img, description, submittedByName, createdBy } });
+        value: { id, title, type, category, img, url, description, submittedByName, createdBy } });
     }
   }
   try { return c.json(paginateFeed(entries, { cursor:c.req.query('cursor'),limit:c.req.query('limit'),orgId:c.req.query('orgId'),hashtag:c.req.query('hashtag') })); }

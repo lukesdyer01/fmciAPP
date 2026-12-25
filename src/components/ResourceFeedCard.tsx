@@ -1,10 +1,13 @@
 import { useUIStore } from '../store/ui'
 import type { Resource } from './ResourcesView'
+import { extractYouTubeId } from '../lib/youtube'
 
-export type FeedResource = Pick<Resource, 'id' | 'title' | 'type' | 'category' | 'img' | 'description' | 'submittedByName' | 'createdBy'>
+export type FeedResource = Pick<Resource, 'id' | 'title' | 'type' | 'category' | 'img' | 'url' | 'description' | 'submittedByName' | 'createdBy'>
 
 export default function ResourceFeedCard({ resource }: { resource: FeedResource }) {
   const viewResource = useUIStore(s => s.viewResource)
+  const videoId = resource.type === 'Video' ? extractYouTubeId(resource.url ?? '') : null
+  const thumbnail = resource.img || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '')
 
   return (
     <article className="flex min-w-0 items-start gap-4 p-4" style={{
@@ -12,7 +15,12 @@ export default function ResourceFeedCard({ resource }: { resource: FeedResource 
       marginBottom: 'var(--feed-item-gap)', border: 'var(--feed-item-border)',
       borderBottom: 'var(--feed-item-divider)', boxShadow: 'var(--feed-item-shadow)',
     }}>
-      {resource.img && <img className="h-24 w-16 shrink-0 rounded-md object-cover" src={resource.img} alt="" loading="lazy" />}
+      {thumbnail && (
+        <div className={`relative shrink-0 overflow-hidden rounded-md ${resource.type === 'Video' ? 'aspect-video w-32' : 'h-24 w-16'}`}>
+          <img className="h-full w-full object-cover" src={thumbnail} alt="" loading="lazy" />
+          {videoId && <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/20 text-2xl text-white drop-shadow">▶</span>}
+        </div>
+      )}
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <p className="mb-1 text-xs font-semibold text-[var(--color-text-2)]">
           {resource.createdBy ? (resource.submittedByName ? `${resource.submittedByName} shared a resource` : 'Member shared a resource') : 'Published by FMCI'}
