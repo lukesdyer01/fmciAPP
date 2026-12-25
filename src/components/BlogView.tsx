@@ -355,7 +355,13 @@ export default function BlogView() {
   const filtered = posts.filter(p =>
     (tagFilter.length === 0 || p.tags.some(t => tagFilter.includes(t))) &&
     (authorFilter === 'all' || p.authorId === authorFilter)
-  )
+  ).sort((a, b) => {
+    const aCreated = Date.parse(a.createdAt) || 0
+    const bCreated = Date.parse(b.createdAt) || 0
+    const aDate = Date.parse(a.date) || aCreated
+    const bDate = Date.parse(b.date) || bCreated
+    return bDate - aDate || bCreated - aCreated
+  })
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto' }}>
