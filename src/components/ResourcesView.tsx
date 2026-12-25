@@ -5,6 +5,7 @@ import YouTubePreview from './YouTubePreview'
 import { useState, useEffect } from 'react'
 import { extractYouTubeId } from '../lib/youtube'
 import { api } from '../api-client/server'
+import { useResourceCategories } from '../api-client/resourceCategories'
 import { useAuth } from '../providers/AuthProvider'
 import { useSupabaseRole } from '../contexts/SupabaseRoleContext'
 import { useUIStore } from '../store/ui'
@@ -38,7 +39,6 @@ export interface Resource {
   submittedByName?: string
 }
 
-const CATEGORIES = ['All', 'Apostolic Teaching', 'Leadership', 'Prayer', 'Missions', 'Marketplace', 'Discipleship']
 const TYPES = ['All', 'Books', 'Videos', 'Podcasts']
 
 const TYPE_COLORS: Record<string, { bg: string; color: string }> = {
@@ -166,6 +166,8 @@ export default function ResourcesView() {
   const queryClient = useQueryClient()
   const { currentUser } = useAuth()
   const { role } = useSupabaseRole()
+  const { data: resourceCategories = [] } = useResourceCategories()
+  const categories = ['All', ...resourceCategories]
   const selectedId = useUIStore(s => s.viewingResourceId)
   const closeResource = useUIStore(s => s.closeResourceView)
   const [loadError, setLoadError] = useState(false)
@@ -185,6 +187,9 @@ export default function ResourcesView() {
     api<Resource[]>('/resources').then(setResources).catch(() => setLoadError(true)).finally(() => setLoading(false))
   }
   useEffect(() => { load() }, [])
+  useEffect(() => {
+    if (category !== 'All' && !resourceCategories.includes(category)) setCategory('All')
+  }, [category, resourceCategories])
 
   async function handleDelete(id: string) {
     try {
@@ -258,7 +263,7 @@ export default function ResourcesView() {
 
       {/* Category chips */}
       <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', marginBottom: '20px', paddingBottom: '4px', scrollbarWidth: 'none' }}>
-        {CATEGORIES.map(c => (
+        {categories.map(c => (
           <button key={c} onClick={() => setCategory(c)} style={{
             padding: '5px 14px', borderRadius: '20px', cursor: 'pointer', flexShrink: 0,
             fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600,

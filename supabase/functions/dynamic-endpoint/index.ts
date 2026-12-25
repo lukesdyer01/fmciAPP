@@ -1643,11 +1643,73 @@ app.get(`${BASE}/resources`, async (c) => {
   return c.json(resources);
 });
 
+const DEFAULT_RESOURCE_CATEGORIES = ["Apostolic Teaching", "Leadership", "Prayer", "Missions", "Marketplace", "Discipleship"];
+
+async function getResourceCategories(): Promise<string[]> {
+  const saved = await kv.get("resource_categories");
+  if (Array.isArray(saved)) return saved;
+  const resources = await kv.get("resources") ?? [];
+  const seen = new Set<string>();
+  const categories = [...DEFAULT_RESOURCE_CATEGORIES, ...resources.map((r: any) => String(r.category ?? ""))]
+    .map((name: string) => name.trim())
+    .filter((name: string) => {
+      const key = name.toLocaleLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  await kv.set("resource_categories", categories);
+  return categories;
+}
+
+function findResourceCategory(categories: string[], value: unknown): string | undefined {
+  const normalized = String(value ?? "").trim().toLocaleLowerCase();
+  return categories.find((category) => category.toLocaleLowerCase() === normalized);
+}
+
+app.get(`${BASE}/resource-categories`, async (c) => {
+  return c.json(await getResourceCategories());
+});
+
+app.post(`${BASE}/resource-categories`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!caller) return c.json({ error: "Must be signed in" }, 401);
+  if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
+  const body = await c.req.json();
+  const category = String(body.category ?? "").trim();
+  if (!category) return c.json({ error: "Category name is required" }, 400);
+  if (category.length > 60) return c.json({ error: "Category name must be 60 characters or fewer" }, 400);
+  const categories = await getResourceCategories();
+  if (findResourceCategory(categories, category)) return c.json({ error: "That category already exists" }, 409);
+  const updated = [...categories, category];
+  await kv.set("resource_categories", updated);
+  return c.json(updated, 201);
+});
+
+app.delete(`${BASE}/resource-categories`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!caller) return c.json({ error: "Must be signed in" }, 401);
+  if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
+  const body = await c.req.json();
+  const categories = await getResourceCategories();
+  const category = findResourceCategory(categories, body.category);
+  if (!category) return c.json({ error: "Category not found" }, 404);
+  const resources = await kv.get("resources") ?? [];
+  const inUse = resources.filter((resource: any) => String(resource.category ?? "").trim().toLocaleLowerCase() === category.toLocaleLowerCase()).length;
+  if (inUse) return c.json({ error: `Reassign ${inUse} resource${inUse === 1 ? "" : "s"} before removing this category`, inUse }, 409);
+  const updated = categories.filter((name) => name !== category);
+  await kv.set("resource_categories", updated);
+  return c.json(updated);
+});
+
 app.post(`${BASE}/resources`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
   const body = await c.req.json();
   if (!body.title || !String(body.title).trim()) return c.json({ error: "Resource title is required" }, 400);
+  const categories = await getResourceCategories();
+  const category = findResourceCategory(categories, body.category ?? "Discipleship");
+  if (!category) return c.json({ error: "Select a valid resource category" }, 400);
   const isAdmin = ["superadmin", "admin"].includes(callerRole(caller));
   // Admins can publish a resource on behalf of FMCI itself rather than
   // their own account — no individual owner, only admins can edit/delete it.
@@ -1658,7 +1720,7 @@ app.post(`${BASE}/resources`, async (c) => {
     title: String(body.title).trim(),
     author: body.author ?? "",
     type: ["Book", "Video", "Podcast"].includes(body.type) ? body.type : "Book",
-    category: body.category ?? "Discipleship",
+    category,
     description: body.description ?? "",
     tags: Array.isArray(body.tags) ? body.tags.filter(Boolean) : [],
     img: body.img ?? "",
@@ -1734,10 +1796,13 @@ app.patch(`${BASE}/resources/:id`, async (c) => {
   if (!isCreator && !isAdmin) return c.json({ error: "Forbidden" }, 403);
   const body = await c.req.json();
   if (body.title !== undefined && !String(body.title).trim()) return c.json({ error: "Resource title is required" }, 400);
+  const categories = body.category !== undefined ? await getResourceCategories() : [];
+  const category = body.category !== undefined ? findResourceCategory(categories, body.category) : undefined;
+  if (body.category !== undefined && !category) return c.json({ error: "Select a valid resource category" }, 400);
   const EDITABLE_FIELDS = ["title", "author", "type", "category", "description", "tags", "img", "url", "submittedByName"];
   const patch: Record<string, unknown> = {};
   for (const f of EDITABLE_FIELDS) {
-    if (body[f] !== undefined) patch[f] = f === "title" ? String(body[f]).trim() : body[f];
+    if (body[f] !== undefined) patch[f] = f === "title" ? String(body[f]).trim() : f === "category" ? category : body[f];
   }
   if (isAdmin && body.recommended !== undefined) patch.recommended = !!body.recommended;
   // Admin-only: reassign ownership to/from FMCI itself (no individual owner).

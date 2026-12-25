@@ -1,7 +1,8 @@
 import { signal } from '../lib/friction'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { api } from '../api-client/server'
+import { useResourceCategories } from '../api-client/resourceCategories'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../providers/AuthProvider'
 import { useSupabaseRole } from '../contexts/SupabaseRoleContext'
@@ -9,7 +10,6 @@ import { useUIStore } from '../store/ui'
 import type { Resource } from './ResourcesView'
 
 const RESOURCE_TYPES = ['Book', 'Video', 'Podcast']
-const CATEGORIES = ['Apostolic Teaching', 'Leadership', 'Prayer', 'Missions', 'Marketplace', 'Discipleship']
 
 export default function CreateResourceModal({ resource, onClose, onSaved }: {
   resource?: Resource
@@ -19,13 +19,14 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
   const queryClient = useQueryClient()
   const { currentUser } = useAuth()
   const { role } = useSupabaseRole()
+  const { data: categories = [], isLoading: categoriesLoading, isError: categoriesError } = useResourceCategories()
   const isAdmin = role === 'admin' || role === 'superadmin'
   const userProfile = useUIStore(s => s.userProfile)
   const [unattributed, setUnattributed] = useState(resource ? !resource.createdBy : false)
   const [title, setTitle] = useState(resource?.title ?? '')
   const [author, setAuthor] = useState(resource?.author ?? '')
   const [type, setType] = useState(resource?.type ?? RESOURCE_TYPES[0])
-  const [category, setCategory] = useState(resource?.category ?? CATEGORIES[0])
+  const [category, setCategory] = useState(resource?.category ?? '')
   const [description, setDescription] = useState(resource?.description ?? '')
   const [tags, setTags] = useState((resource?.tags ?? []).join(', '))
   const [url, setUrl] = useState(resource?.url ?? '')
@@ -34,6 +35,10 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!resource && !category && categories.length) setCategory(categories[0])
+  }, [categories, category, resource])
 
   async function handleImageFile(file: File) {
     if (!currentUser) return
@@ -144,9 +149,11 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
             </div>
             <div>
               <label style={labelStyle}>Category</label>
-              <select value={category} onChange={e => setCategory(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
-                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+              <select value={category} onChange={e => setCategory(e.target.value)} disabled={categoriesLoading || categoriesError} style={{ ...inputStyle, cursor: 'pointer' }}>
+                {resource && category && !categories.includes(category) && <option value={category}>{category}</option>}
+                {categories.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
+              {categoriesError && <div role="alert" style={{ marginTop: '5px', fontSize: '12px', color: 'var(--color-red-text)' }}>Unable to load resource categories.</div>}
             </div>
           </div>
           <div>
@@ -179,7 +186,7 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
         </div>
         <div style={{ display: 'flex', gap: '10px', padding: '16px 24px', borderTop: '1px solid var(--color-border)' }}>
           <button onClick={onClose} style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid var(--color-border)', backgroundColor: 'transparent', color: 'var(--color-text-2)', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>Cancel</button>
-          <button onClick={handleSave} disabled={saving || uploading} style={{ flex: 2, padding: '10px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-mid) 100%)', color: '#fff', fontSize: '14px', fontWeight: 800, cursor: saving ? 'default' : 'pointer', fontFamily: 'var(--font-sans)', opacity: saving ? 0.7 : 1 }}>
+          <button onClick={handleSave} disabled={saving || uploading || categoriesLoading || categoriesError || !category} style={{ flex: 2, padding: '10px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-mid) 100%)', color: '#fff', fontSize: '14px', fontWeight: 800, cursor: saving ? 'default' : 'pointer', fontFamily: 'var(--font-sans)', opacity: saving || categoriesLoading || categoriesError || !category ? 0.7 : 1 }}>
             {saving ? (resource ? 'Saving…' : 'Adding…') : resource ? 'Save Changes' : 'Add Resource'}
           </button>
         </div>

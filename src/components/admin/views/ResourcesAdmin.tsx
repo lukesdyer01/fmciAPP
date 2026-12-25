@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback } from 'react'
 import { api } from '../../../api-client/server'
+import { resourceCategoriesKey, useResourceCategories } from '../../../api-client/resourceCategories'
+import { useAuth } from '../../../providers/AuthProvider'
 import CreateResourceModal from '../../CreateResourceModal'
 import type { Resource } from '../../ResourcesView'
 
@@ -12,6 +14,9 @@ function adminActionBtn(color: string): React.CSSProperties {
 
 export default function ResourcesAdmin() {
   const queryClient = useQueryClient()
+  const { currentUser } = useAuth()
+  const isSuperAdmin = currentUser?.platformRole === 'superadmin'
+  const { data: categories = [], isLoading: categoriesLoading, isError: categoriesError } = useResourceCategories()
   const [resources, setResources] = useState<Resource[]>([])
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
@@ -19,6 +24,9 @@ export default function ResourcesAdmin() {
   const [showCreate, setShowCreate] = useState(false)
   const [editingResource, setEditingResource] = useState<Resource | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [newCategory, setNewCategory] = useState('')
+  const [categoryBusy, setCategoryBusy] = useState(false)
+  const [categoryError, setCategoryError] = useState('')
 
   const load = useCallback(() => {
     setLoading(true)
@@ -44,8 +52,69 @@ export default function ResourcesAdmin() {
     setConfirmDeleteId(null)
   }
 
+  async function addCategory(event: React.FormEvent) {
+    event.preventDefault()
+    if (!newCategory.trim() || categoryBusy) return
+    setCategoryBusy(true)
+    setCategoryError('')
+    try {
+      const updated = await api<string[]>('/resource-categories', {
+        method: 'POST',
+        body: JSON.stringify({ category: newCategory.trim() }),
+      })
+      queryClient.setQueryData(resourceCategoriesKey, updated)
+      setNewCategory('')
+    } catch (error: any) {
+      setCategoryError(error.message ?? 'Unable to add category.')
+    } finally {
+      setCategoryBusy(false)
+    }
+  }
+
+  async function removeCategory(category: string) {
+    if (categoryBusy) return
+    setCategoryBusy(true)
+    setCategoryError('')
+    try {
+      const updated = await api<string[]>('/resource-categories', {
+        method: 'DELETE',
+        body: JSON.stringify({ category }),
+      })
+      queryClient.setQueryData(resourceCategoriesKey, updated)
+    } catch (error: any) {
+      setCategoryError(error.message ?? 'Unable to remove category.')
+    } finally {
+      setCategoryBusy(false)
+    }
+  }
+
   return (
     <div>
+      {isSuperAdmin && (
+        <section style={{ backgroundColor: '#161b22', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)', padding: '20px', marginBottom: '22px' }}>
+          <h2 style={{ margin: '0 0 6px', fontSize: '16px', color: '#e6edf3' }}>Resource Categories</h2>
+          <p style={{ margin: '0 0 14px', fontSize: '12px', color: 'rgba(255,255,255,0.45)' }}>These categories are available to everyone in the resource library.</p>
+          <form onSubmit={addCategory} style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
+            <input value={newCategory} onChange={event => setNewCategory(event.target.value)} maxLength={60} placeholder="Add a category" aria-label="New resource category"
+              style={{ flex: 1, minWidth: 0, padding: '9px 11px', backgroundColor: '#0d1117', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#e6edf3', fontSize: '13px' }} />
+            <button type="submit" disabled={categoryBusy || !newCategory.trim()} style={{ padding: '9px 15px', border: 0, borderRadius: '8px', backgroundColor: 'var(--color-gold)', color: '#fff', fontWeight: 700, cursor: categoryBusy ? 'wait' : 'pointer', opacity: categoryBusy || !newCategory.trim() ? 0.6 : 1 }}>Add</button>
+          </form>
+          {categoriesLoading && <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)' }}>Loading categories…</p>}
+          {categoriesError && <p role="alert" style={{ fontSize: '12px', color: '#fca5a5' }}>Unable to load resource categories.</p>}
+          {!categoriesLoading && !categoriesError && categories.map(category => {
+            const usage = resources.filter(resource => resource.category.trim().toLocaleLowerCase() === category.toLocaleLowerCase()).length
+            return (
+              <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '9px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                <span style={{ flex: 1, fontSize: '13px', color: '#e6edf3' }}>{category}</span>
+                <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>{usage} {usage === 1 ? 'resource' : 'resources'}</span>
+                <button type="button" onClick={() => removeCategory(category)} disabled={categoryBusy || loading || usage > 0} title={loading ? 'Loading resource usage' : usage ? 'Reassign resources before removing this category' : 'Remove category'}
+                  style={{ padding: '5px 10px', borderRadius: '7px', border: '1px solid rgba(248,113,113,0.25)', backgroundColor: 'rgba(248,113,113,0.08)', color: '#f87171', fontSize: '11px', fontWeight: 700, cursor: categoryBusy || loading || usage > 0 ? 'not-allowed' : 'pointer', opacity: usage > 0 || loading ? 0.45 : 1 }}>Remove</button>
+              </div>
+            )
+          })}
+          {categoryError && <p role="alert" style={{ margin: '10px 0 0', fontSize: '12px', color: '#fca5a5' }}>{categoryError}</p>}
+        </section>
+      )}
       {/* Summary row */}
       <div className="grid-stats-4" style={{ marginBottom: '24px' }}>
         {[
