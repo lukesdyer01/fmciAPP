@@ -29,10 +29,17 @@ export function paginateFeed(
   const snapshot = cursor?.snapshot ?? Date.now()
   const time = (i: TimelineItem) =>
     Number.isFinite(Date.parse(i.createdAt)) ? Date.parse(i.createdAt) : 0
+  const sortTime = (i: TimelineItem) => {
+    if (i.kind === "blogPost") {
+      const publishedAt = Date.parse(String(i.value?.date ?? ""))
+      if (Number.isFinite(publishedAt)) return publishedAt
+    }
+    return time(i)
+  }
   const key = (i: TimelineItem) =>
     `${
       i.pinned ? "1" : "0"
-    }:${String(time(i)).padStart(16, "0")}:${i.kind}:${i.id}`
+    }:${String(sortTime(i)).padStart(16, "0")}:${i.kind}:${i.id}`
   const tag = options.hashtag?.replace(/^#/, "").toLowerCase()
   const filtered = items.filter(
     (i) =>
