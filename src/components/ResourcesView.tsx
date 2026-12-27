@@ -35,6 +35,7 @@ export interface Resource {
   description: string
   tags: string[]
   recommended: boolean
+  showInMainFeed?: boolean
   createdBy: string | null
   submittedByName?: string
 }

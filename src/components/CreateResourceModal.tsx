@@ -27,6 +27,7 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
   const [author, setAuthor] = useState(resource?.author ?? '')
   const [type, setType] = useState(resource?.type ?? RESOURCE_TYPES[0])
   const [category, setCategory] = useState(resource?.category ?? '')
+  const [showInMainFeed, setShowInMainFeed] = useState(resource?.showInMainFeed !== false)
   const [description, setDescription] = useState(resource?.description ?? '')
   const [tags, setTags] = useState((resource?.tags ?? []).join(', '))
   const [url, setUrl] = useState(resource?.url ?? '')
@@ -68,12 +69,12 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
       if (resource) {
         await api(`/resources/${resource.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ title: title.trim(), author, type, category, description, tags: tagList, img, url, ...(isAdmin ? { unattributed } : {}) }),
+          body: JSON.stringify({ title: title.trim(), author, type, category, description, tags: tagList, img, url, showInMainFeed, ...(isAdmin ? { unattributed } : {}) }),
         })
       } else {
         await api('/resources', {
           method: 'POST',
-          body: JSON.stringify({ title: title.trim(), author, type, category, description, tags: tagList, img, url, submittedByName: userProfile.name, ...(isAdmin ? { unattributed } : {}) }),
+          body: JSON.stringify({ title: title.trim(), author, type, category, description, tags: tagList, img, url, showInMainFeed, submittedByName: userProfile.name, ...(isAdmin ? { unattributed } : {}) }),
         })
       }
       void queryClient.invalidateQueries({ queryKey: ['timeline'] })
@@ -156,6 +157,13 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
               {categoriesError && <div role="alert" style={{ marginTop: '5px', fontSize: '12px', color: 'var(--color-red-text)' }}>Unable to load resource categories.</div>}
             </div>
           </div>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 14px', backgroundColor: 'var(--color-surface)', borderRadius: '8px', border: '1px solid var(--color-border)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={showInMainFeed} onChange={e => setShowInMainFeed(e.target.checked)} style={{ marginTop: '2px' }} />
+            <span>
+              <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--color-text-1)' }}>Show in main feed</span>
+              <span style={{ display: 'block', marginTop: '3px', fontSize: '11px', color: 'var(--color-text-3)' }}>Turn off to keep it in the resource library and Recommended Resources only.</span>
+            </span>
+          </label>
           <div>
             <label style={labelStyle}>Description</label>
             <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="What's this resource about?" rows={3}

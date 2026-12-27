@@ -1726,6 +1726,7 @@ app.post(`${BASE}/resources`, async (c) => {
     img: body.img ?? "",
     url: body.url ?? "",
     recommended: false,
+    showInMainFeed: body.showInMainFeed !== false,
     rating: 0,
     reviews: 0,
     reviewList: [],
@@ -1799,7 +1800,8 @@ app.patch(`${BASE}/resources/:id`, async (c) => {
   const categories = body.category !== undefined ? await getResourceCategories() : [];
   const category = body.category !== undefined ? findResourceCategory(categories, body.category) : undefined;
   if (body.category !== undefined && !category) return c.json({ error: "Select a valid resource category" }, 400);
-  const EDITABLE_FIELDS = ["title", "author", "type", "category", "description", "tags", "img", "url", "submittedByName"];
+  if (body.showInMainFeed !== undefined && typeof body.showInMainFeed !== "boolean") return c.json({ error: "Invalid main feed visibility" }, 400);
+  const EDITABLE_FIELDS = ["title", "author", "type", "category", "description", "tags", "img", "url", "submittedByName", "showInMainFeed"];
   const patch: Record<string, unknown> = {};
   for (const f of EDITABLE_FIELDS) {
     if (body[f] !== undefined) patch[f] = f === "title" ? String(body[f]).trim() : f === "category" ? category : body[f];
@@ -3231,7 +3233,7 @@ app.get(`${BASE}/feed`, async c => {
     if (!caller) return c.json({ error: "Sign in to access FMCI Network" }, 401);
     const blocked = new Set(await getBlockedIds(caller.id));
     for (const resource of resources) {
-      if (!Number.isFinite(Date.parse(resource.createdAt)) || blocked.has(resource.createdBy)) continue;
+      if (resource.showInMainFeed === false || !Number.isFinite(Date.parse(resource.createdAt)) || blocked.has(resource.createdBy)) continue;
       const { id, title, type, category, img, url, description, submittedByName, createdBy, createdAt } = resource;
       entries.push({ kind: "resource", id: String(id), createdAt, pinned: false,
         value: { id, title, type, category, img, url, description, submittedByName, createdBy } });
