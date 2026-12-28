@@ -8,6 +8,7 @@ import Stories from './Stories'
 import PeopleYouMayKnow from './PeopleYouMayKnow'
 import RecommendedResources from './RecommendedResources'
 import FeedResourceCarousel from './FeedResourceCarousel'
+import GivingBanner from './GivingBanner'
 const SettingsView = lazy(() => import('./SettingsView'))
 const SafetySupportView = lazy(() => import('./SafetySupportView'))
 import { useState, useEffect, Fragment } from 'react'
@@ -218,6 +219,7 @@ function MainFeed() {
       ) : (
         <PostComposer allowTypeSelection key="network" hidePostAs />
       )}
+      {filter === 'network' && <GivingBanner />}
       {editingEvent && (
         <CreateEventModal
           event={editingEvent}
