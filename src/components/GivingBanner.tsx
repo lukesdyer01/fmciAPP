@@ -15,7 +15,7 @@ export default function GivingBanner() {
       <div className="fmci-giving-copy">
         <span className="fmci-giving-eyebrow">Tithes &amp; Donations</span>
         <h2 id="fmci-giving-title">Support the work of FMCI</h2>
-        <p>Your generosity helps strengthen ministry and serve our communities.</p>
+        <p>Your generosity helps the vision of FMCI is to extend the Kingdom of God.</p>
         <span className="fmci-giving-note">Give securely through our PayPal donation page.</span>
       </div>
       <div className="fmci-giving-action">
