@@ -9,6 +9,7 @@ import PeopleYouMayKnow from './PeopleYouMayKnow'
 import RecommendedResources from './RecommendedResources'
 import FeedResourceCarousel from './FeedResourceCarousel'
 import GivingBanner from './GivingBanner'
+import AboutBanner from './AboutBanner'
 const SettingsView = lazy(() => import('./SettingsView'))
 const SafetySupportView = lazy(() => import('./SafetySupportView'))
 import { useState, useEffect, Fragment } from 'react'
@@ -264,7 +265,7 @@ function MainFeed() {
           </div>
         </div>
       )}
-      {Array.from({ length: Math.max(merged.length + 1, 5) }, (_, index) => {
+      {Array.from({ length: Math.max(merged.length + 1, 9) }, (_, index) => {
         const entry = merged[index]
         const showDiscovery = !isLoading && !isError && filter === 'network' && !activeHashtag
         return (
@@ -275,6 +276,7 @@ function MainFeed() {
             {showDiscovery && index === carouselSlots[3] && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
             {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} />}
             {showDiscovery && index === 4 && <GivingBanner />}
+            {showDiscovery && index === 8 && <AboutBanner />}
             {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
             {entry?.kind === 'event' && (
