@@ -636,7 +636,7 @@ export default function OrgView() {
   const viewingOrgId = useUIStore(s => s.viewingOrgId)
   const viewOrg = useUIStore(s => s.viewOrg)
   const closeOrgView = useUIStore(s => s.closeOrgView)
-  const [tab, setTab] = useState<'my' | 'discover'>('my')
+  const [tab, setTab] = useState<'all' | 'my' | 'discover'>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
   const [orgs, setOrgs] = useState<MyOrg[]>([])
   const [loading, setLoading] = useState(true)
@@ -699,7 +699,7 @@ export default function OrgView() {
 
   const availableTypes = Array.from(new Set(orgs.map(o => o.type))).sort()
 
-  const tabList = tab === 'my' ? myOrgs : discoverOrgs
+  const tabList = tab === 'my' ? myOrgs : tab === 'discover' ? discoverOrgs : orgs
   const tabOrgs = tabList
     .filter(o => typeFilter === 'all' || o.type === typeFilter)
     // FMCI is the network's own headquarters — always shown first, wherever it appears.
@@ -737,6 +737,7 @@ export default function OrgView() {
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
         {([
+          { id: 'all' as const, label: `All Ministries (${orgs.length})` },
           { id: 'my' as const, label: `My Ministries (${myOrgs.length})` },
           { id: 'discover' as const, label: `Discover (${discoverOrgs.length})` },
         ]).map(t => (
@@ -787,12 +788,12 @@ export default function OrgView() {
           <div style={{ fontSize: '40px', marginBottom: '16px' }}>🏛</div>
           <div style={{ fontWeight: 800, fontSize: '18px', color: 'var(--color-text-1)', marginBottom: '8px', fontFamily: 'var(--font-serif)' }}>
             {tab === 'my' ? "You're not part of any ministries yet"
-              : 'Nothing to discover right now'}
+              : tab === 'discover' ? 'Nothing to discover right now' : 'No ministries are available yet'}
           </div>
           <div style={{ fontSize: '14px', color: 'var(--color-text-2)', lineHeight: 1.7, maxWidth: '400px', margin: '0 auto 20px' }}>
             {tab === 'my'
               ? 'Create your church, ministry, or network, or browse Discover to find and join others.'
-              : typeFilter !== 'all' ? 'Try a different type filter.' : "You're already part of everything else on the network."}
+              : tab === 'discover' && typeFilter !== 'all' ? 'Try a different type filter.' : tab === 'discover' ? "You're already part of every ministry on the network." : 'Try a different type filter.'}
           </div>
           {tab === 'my' && (
             <button
