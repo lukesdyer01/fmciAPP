@@ -3,12 +3,11 @@ import { lazy, Suspense } from 'react'
 import { useNetworkSettings } from '../api-client/features'
 const BetaFeedback = lazy(() => import('./BetaFeedback'))
 const SavedItemsView = lazy(() => import('./SavedItemsView'))
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Stories from './Stories'
 import PeopleYouMayKnow from './PeopleYouMayKnow'
 import RecommendedResources from './RecommendedResources'
-import ResourceFeedCard, { type FeedResource } from './ResourceFeedCard'
-import { feedCarouselPosition } from '../lib/resourceSuggestions'
+import FeedResourceCarousel from './FeedResourceCarousel'
 const SettingsView = lazy(() => import('./SettingsView'))
 const SafetySupportView = lazy(() => import('./SafetySupportView'))
 import { useState, useEffect, Fragment } from 'react'
@@ -34,12 +33,12 @@ import { adaptPost, type FeedPost } from '../api-client/posts'
 import { api } from '../api-client/server'
 import { useUIStore } from '../store/ui'
 import { usePullToRefresh, RefreshIndicator } from '../hooks/usePullToRefresh'
+import type { Resource } from './ResourcesView'
 
 type FeedEntry =
   | { kind: 'post'; id: string; post: FeedPost }
   | { kind: 'event'; id: string; event: EventItem }
   | { kind: 'blogPost'; id: string; blogPost: BlogPost }
-  | { kind: 'resource'; id: string; resource: FeedResource }
 
 function PostSkeleton() {
   return (
@@ -123,13 +122,19 @@ function MainFeed() {
   const activeHashtag = useUIStore(s => s.activeHashtag)
   const clearHashtag = useUIStore(s => s.clearHashtag)
   const primaryMinistryId = useUIStore(s => s.userProfile.primaryMinistryId)
+  const feedResources = useQuery({
+    queryKey: ['feed-resource-carousels'],
+    queryFn: () => api<Resource[]>('/resources'),
+    enabled: filter === 'network' && !activeHashtag,
+    staleTime: 30_000,
+  })
 
-  type Page = { items: { kind: FeedEntry['kind']; id: string; createdAt: string; value: unknown }[]; nextCursor: string | null }
+  type Page = { items: { kind: FeedEntry['kind'] | 'resource'; id: string; createdAt: string; value: unknown }[]; nextCursor: string | null }
   const timeline = useInfiniteQuery({
     queryKey: ['timeline', filter === 'ministry' ? primaryMinistry?.id : null, activeHashtag],
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ limit: '20', includeResources: 'true' })
+      const params = new URLSearchParams({ limit: '20' })
       if (pageParam) params.set('cursor', pageParam)
       if (filter === 'ministry' && primaryMinistry) params.set('orgId', primaryMinistry.id)
       if (activeHashtag) params.set('hashtag', activeHashtag)
@@ -144,6 +149,7 @@ function MainFeed() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['people-suggestions'] }),
       queryClient.invalidateQueries({ queryKey: ['resource-suggestions'] }),
+      queryClient.invalidateQueries({ queryKey: ['feed-resource-carousels'] }),
       queryClient.invalidateQueries({ queryKey: ['stories'] }),
       queryClient.resetQueries({ queryKey: ['timeline'] }),
     ])
@@ -162,7 +168,7 @@ function MainFeed() {
   }, [primaryMinistryId])
 
   const seen = new Set<string>()
-  const merged: FeedEntry[] = (timeline.data?.pages.flatMap(page => page.items) ?? []).filter(item => {
+  const merged: FeedEntry[] = (timeline.data?.pages.flatMap(page => page.items) ?? []).filter(item => item.kind !== 'resource').filter(item => {
     const key = `${item.kind}:${item.id}`
     if (seen.has(key)) return false
     seen.add(key); return true
@@ -170,9 +176,15 @@ function MainFeed() {
     const id = item.id
     if (item.kind === 'post') return { kind: 'post', id, post: adaptPost(item.value, 0) }
     if (item.kind === 'event') return { kind: 'event', id, event: item.value as EventItem }
-    if (item.kind === 'resource') return { kind: 'resource', id, resource: item.value as FeedResource }
     return { kind: 'blogPost', id, blogPost: item.value as BlogPost }
   })
+  const firstPageCount = timeline.data?.pages[0]?.items.filter(item => item.kind !== 'resource').length ?? 0
+  const carouselSlots = firstPageCount < 5
+    ? [0, 1, 2, 3, 4]
+    : [0.15, 0.35, 0.55, 0.75, 0.95].map(position => Math.floor(firstPageCount * position))
+  const visibleResourceCount = (feedResources.data ?? []).filter(resource =>
+    resource.showInMainFeed !== false && ['Book', 'Video', 'Podcast'].includes(resource.type)
+  ).length
 
   return (
     <div className="main-feed">
@@ -236,7 +248,7 @@ function MainFeed() {
           </div>
         </div>
       )}
-      {!isLoading && !isError && filter === 'network' && merged.length === 0 && (
+      {!isLoading && !isError && filter === 'network' && merged.length === 0 && feedResources.isSuccess && visibleResourceCount === 0 && (
         <div style={{
           backgroundColor: 'var(--color-card)', borderRadius: 'var(--feed-item-radius)',
           border: 'var(--feed-item-border)', borderBottom: 'var(--feed-item-divider)',
@@ -251,16 +263,18 @@ function MainFeed() {
           </div>
         </div>
       )}
-      {Array.from({ length: merged.length + 1 }, (_, index) => {
+      {Array.from({ length: Math.max(merged.length + 1, 5) }, (_, index) => {
         const entry = merged[index]
         const showDiscovery = !isLoading && !isError && filter === 'network' && !activeHashtag
         return (
-          <Fragment key={entry ? `${entry.kind}-${entry.id}` : 'feed-end'}>
-            {showDiscovery && index === feedCarouselPosition(merged.length, 3) && <RecommendedResources key={`resources-${suggestionsVersion}`} />}
-            {showDiscovery && index === feedCarouselPosition(merged.length, 6) && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
+          <Fragment key={entry ? `${entry.kind}-${entry.id}` : `feed-slot-${index}`}>
+            {showDiscovery && index === carouselSlots[0] && <FeedResourceCarousel type="Video" title="Videos" resources={feedResources.data ?? []} />}
+            {showDiscovery && index === carouselSlots[1] && <RecommendedResources key={`resources-${suggestionsVersion}`} />}
+            {showDiscovery && index === carouselSlots[2] && <FeedResourceCarousel type="Podcast" title="Podcasts" resources={feedResources.data ?? []} />}
+            {showDiscovery && index === carouselSlots[3] && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
+            {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} />}
             {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
-            {entry?.kind === 'resource' && <ResourceFeedCard resource={entry.resource} />}
             {entry?.kind === 'event' && (
               <div style={{ marginBottom: 'var(--feed-item-gap)', borderBottom: 'var(--feed-item-divider)' }}>
                 <EventCard event={entry.event} onChanged={loadEvents} onEdit={setEditingEvent} />

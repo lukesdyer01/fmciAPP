@@ -78,6 +78,8 @@ export default function CreateResourceModal({ resource, onClose, onSaved }: {
         })
       }
       void queryClient.invalidateQueries({ queryKey: ['timeline'] })
+      void queryClient.invalidateQueries({ queryKey: ['feed-resource-carousels'] })
+      void queryClient.invalidateQueries({ queryKey: ['resource-suggestions'] })
       onSaved()
     } catch (e: any) {
       setErr(e.message ?? `Failed to ${resource ? 'update' : 'add'} resource.`)
