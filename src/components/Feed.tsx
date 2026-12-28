@@ -219,7 +219,6 @@ function MainFeed() {
       ) : (
         <PostComposer allowTypeSelection key="network" hidePostAs />
       )}
-      {filter === 'network' && <GivingBanner />}
       {editingEvent && (
         <CreateEventModal
           event={editingEvent}
@@ -275,6 +274,7 @@ function MainFeed() {
             {showDiscovery && index === carouselSlots[2] && <FeedResourceCarousel type="Podcast" title="Podcasts" resources={feedResources.data ?? []} />}
             {showDiscovery && index === carouselSlots[3] && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
             {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} />}
+            {showDiscovery && index === 4 && <GivingBanner />}
             {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
             {entry?.kind === 'event' && (
