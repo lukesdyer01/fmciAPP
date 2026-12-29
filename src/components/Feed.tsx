@@ -4,12 +4,14 @@ import { useNetworkSettings } from '../api-client/features'
 const BetaFeedback = lazy(() => import('./BetaFeedback'))
 const SavedItemsView = lazy(() => import('./SavedItemsView'))
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchTimelinePage, timelineKey } from '../api-client/timeline'
 import Stories from './Stories'
 import PeopleYouMayKnow from './PeopleYouMayKnow'
 import RecommendedResources from './RecommendedResources'
 import FeedResourceCarousel from './FeedResourceCarousel'
 import GivingBanner from './GivingBanner'
 import AboutBanner from './AboutBanner'
+import BlogBanner from './BlogBanner'
 const SettingsView = lazy(() => import('./SettingsView'))
 const SafetySupportView = lazy(() => import('./SafetySupportView'))
 import { useState, useEffect, Fragment } from 'react'
@@ -131,20 +133,20 @@ function MainFeed() {
     staleTime: 30_000,
   })
 
-  type Page = { items: { kind: FeedEntry['kind'] | 'resource'; id: string; createdAt: string; value: unknown }[]; nextCursor: string | null }
   const timeline = useInfiniteQuery({
-    queryKey: ['timeline', filter === 'ministry' ? primaryMinistry?.id : null, activeHashtag],
+    queryKey: timelineKey(filter === 'ministry' ? primaryMinistry?.id ?? null : null, activeHashtag),
     initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ limit: '20' })
-      if (pageParam) params.set('cursor', pageParam)
-      if (filter === 'ministry' && primaryMinistry) params.set('orgId', primaryMinistry.id)
-      if (activeHashtag) params.set('hashtag', activeHashtag)
-      return api<Page>(`/feed?${params}`, { signal })
-    },
+    queryFn: ({ pageParam, signal }) => fetchTimelinePage({
+      cursor: pageParam,
+      orgId: filter === 'ministry' ? primaryMinistry?.id : null,
+      hashtag: activeHashtag,
+    }, signal),
     getNextPageParam: page => page.nextCursor ?? undefined,
+    staleTime: 30_000,
   })
-  const isLoading = timeline.isPending, isError = timeline.isError
+  const isLoading = timeline.isPending && !timeline.data
+  const refreshError = timeline.isError && !!timeline.data
+  const isError = timeline.isError && !timeline.data
   useReady('feed', !isLoading && !isError)
   const refreshAll = async () => {
     setSuggestionsVersion(version => version + 1)
@@ -153,7 +155,7 @@ function MainFeed() {
       queryClient.invalidateQueries({ queryKey: ['resource-suggestions'] }),
       queryClient.invalidateQueries({ queryKey: ['feed-resource-carousels'] }),
       queryClient.invalidateQueries({ queryKey: ['stories'] }),
-      queryClient.resetQueries({ queryKey: ['timeline'] }),
+      queryClient.invalidateQueries({ queryKey: ['timeline'] }),
     ])
   }
   const { refreshing, pulling, distance } = usePullToRefresh(refreshAll)
@@ -180,6 +182,7 @@ function MainFeed() {
     if (item.kind === 'event') return { kind: 'event', id, event: item.value as EventItem }
     return { kind: 'blogPost', id, blogPost: item.value as BlogPost }
   })
+  const firstImagePostId = merged.find(item => item.kind === 'post' && item.post.image)?.id
   const firstPageCount = timeline.data?.pages[0]?.items.filter(item => item.kind !== 'resource').length ?? 0
   const carouselSlots = firstPageCount < 5
     ? [0, 1, 2, 3, 4]
@@ -235,6 +238,12 @@ function MainFeed() {
           Unable to load feed. <button onClick={() => timeline.refetch()}>Retry</button>
         </div>
       )}
+      {refreshError && (
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', marginBottom: 12, borderRadius: 10, background: 'var(--color-card)', border: '1px solid var(--color-border)', color: 'var(--color-text-2)', fontSize: 13 }}>
+          <span style={{ flex: 1 }}>Couldn’t refresh the feed. Showing the posts already loaded.</span>
+          <button onClick={() => timeline.refetch()} style={{ border: 0, background: 'none', color: 'var(--color-navy-text)', fontWeight: 700, cursor: 'pointer' }}>Retry</button>
+        </div>
+      )}
       {!isLoading && !isError && filter === 'ministry' && primaryMinistry && merged.length === 0 && (
         <div style={{
           backgroundColor: 'var(--color-card)', borderRadius: 'var(--feed-item-radius)',
@@ -265,7 +274,7 @@ function MainFeed() {
           </div>
         </div>
       )}
-      {Array.from({ length: Math.max(merged.length + 1, 9) }, (_, index) => {
+      {Array.from({ length: Math.max(merged.length + 1, 13) }, (_, index) => {
         const entry = merged[index]
         const showDiscovery = !isLoading && !isError && filter === 'network' && !activeHashtag
         return (
@@ -277,7 +286,8 @@ function MainFeed() {
             {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} />}
             {showDiscovery && index === 4 && <GivingBanner />}
             {showDiscovery && index === 8 && <AboutBanner />}
-            {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} />}
+            {showDiscovery && index === 12 && <BlogBanner />}
+            {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} imagePriority={entry.id === firstImagePostId} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
             {entry?.kind === 'event' && (
               <div style={{ marginBottom: 'var(--feed-item-gap)', borderBottom: 'var(--feed-item-divider)' }}>

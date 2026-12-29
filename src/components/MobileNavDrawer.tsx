@@ -2,6 +2,8 @@ import { useNetworkSettings } from '../api-client/features'
 // Facebook-inspired mobile menu panel with searchable destinations and account actions.
 
 import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { prefetchNetworkFeed } from '../api-client/timeline'
 import { NAV } from './LeftSidebar'
 import { useUIStore } from '../store/ui'
 import { useColorScheme } from '../providers/ThemeProvider'
@@ -28,6 +30,7 @@ const DESCRIPTIONS: Record<string, string> = {
 }
 
 export default function MobileNavDrawer() {
+  const queryClient = useQueryClient()
   const { data: settings } = useNetworkSettings()
   const activeView = useUIStore(s => s.activeView)
   const setActiveView = useUIStore(s => s.setActiveView)
@@ -111,7 +114,7 @@ export default function MobileNavDrawer() {
             {destinations.map(item => {
               const active = activeView === item.id
               return (
-                <button key={item.id} onClick={() => selectView(item.id)} style={{
+                <button key={item.id} onClick={() => selectView(item.id)} onPointerEnter={() => { if (item.id === 'feed') prefetchNetworkFeed(queryClient) }} onPointerDown={() => { if (item.id === 'feed') prefetchNetworkFeed(queryClient) }} onFocus={() => { if (item.id === 'feed') prefetchNetworkFeed(queryClient) }} style={{
                   display: 'flex', alignItems: 'center', gap: '14px', width: '100%',
                   padding: '10px 8px', border: 0, borderRadius: '12px', cursor: 'pointer',
                   textAlign: 'left', fontFamily: 'var(--font-sans)',

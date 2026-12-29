@@ -70,7 +70,7 @@ export const TESTIMONY_CATEGORY_STYLE: Record<string, { label: string; icon: str
   other:       { label: 'Other',       icon: '✨', color: '#1D4ED8', bg: '#EFF6FF' },
 }
 
-export default function PostCard({ post, initialCommentId }: { post: Post; initialCommentId?: string | null }) {
+export default function PostCard({ post, initialCommentId, imagePriority = false }: { post: Post; initialCommentId?: string | null; imagePriority?: boolean }) {
   const [reactions, setReactions] = useState(post.reactions ?? { amen: 0, pray: 0, heart: 0 })
   const [active, setActive] = useState<'amen' | 'pray' | 'heart' | null>(post.myReaction ?? null)
   const [showComments, setShowComments] = useState(!!initialCommentId)
@@ -433,7 +433,7 @@ export default function PostCard({ post, initialCommentId }: { post: Post; initi
       {/* Image */}
       {post.image && (
         <div style={{ overflow: 'hidden', backgroundColor: '#E2E8F0' }}>
-          <img src={post.image} alt={post.imageAlt ?? ''} style={{ width: '100%', display: 'block', maxHeight: '420px', objectFit: 'cover' }} />
+          <img src={post.image} alt={post.imageAlt ?? ''} loading={imagePriority ? 'eager' : 'lazy'} fetchPriority={imagePriority ? 'high' : 'auto'} decoding="async" style={{ width: '100%', display: 'block', maxHeight: '420px', objectFit: 'cover' }} />
         </div>
       )}
 

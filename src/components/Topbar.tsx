@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { prefetchNetworkFeed } from '../api-client/timeline'
 import { useUIStore } from '../store/ui'
 import { useOpenProfile } from './ProfileView'
 import ProfileHoverCard from './ProfileHoverCard'
@@ -135,6 +137,7 @@ function SearchDropdown({ query, onNavigate, onOpenProfile, onClose }: {
 }
 
 export default function Topbar() {
+  const queryClient = useQueryClient()
   const { colorScheme } = useColorScheme()
   const mobileNavOpen = useUIStore(s => s.mobileNavOpen)
   const setMobileNavOpen = useUIStore(s => s.setMobileNavOpen)
@@ -183,7 +186,7 @@ export default function Topbar() {
       boxShadow: '0 1px 6px rgba(0,0,0,0.16)',
     }}>
       {/* Brand */}
-      <div className="topbar-brand" onClick={() => setActiveView('feed')} style={{ cursor: 'pointer' }}>
+      <div className="topbar-brand" onClick={() => setActiveView('feed')} onPointerEnter={() => prefetchNetworkFeed(queryClient)} onPointerDown={() => prefetchNetworkFeed(queryClient)} style={{ cursor: 'pointer' }}>
         <span className="topbar-brand-mark" aria-hidden="true"><img src={colorScheme === 'dark' ? DARK_MODE_LOGO : fmciLogo} alt="" /></span>
         <div className="topbar-brand-title" style={{ fontWeight: 800, color: 'var(--color-text-1)', letterSpacing: '0.5px' }}>FMCI NETWORK</div>
       </div>

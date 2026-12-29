@@ -1,4 +1,6 @@
 import { useNetworkSettings } from '../api-client/features'
+import { useQueryClient } from '@tanstack/react-query'
+import { prefetchNetworkFeed } from '../api-client/timeline'
 import { useState, useEffect } from 'react'
 import type { ActiveView } from '../App'
 import { api } from '../api-client/server'
@@ -74,12 +76,12 @@ export const NAV: { id: ActiveView; icon: string; label: string }[] = [
   { id: 'events',    icon: '📅', label: 'Events' },
   { id: 'resources', icon: '📚', label: 'Resources' },
   { id: 'invite', icon: '✉️', label: 'Invite someone' },
-  { id: 'feedback', icon: '💬', label: 'Send beta feedback' },
   { id: 'saved', icon: '🔖', label: 'Saved posts & resources' },
   { id: 'safety', icon: '🛡', label: 'Help, feedback & settings' },
 ]
 
 export default function LeftSidebar({ activeView, setActiveView }: Props) {
+  const queryClient = useQueryClient()
   const { data: settings } = useNetworkSettings()
   return (
     // Desktop: sticky sidebar. Hidden below 768px (see .left-sidebar-desktop in
@@ -94,7 +96,7 @@ export default function LeftSidebar({ activeView, setActiveView }: Props) {
         {NAV.filter(item => item.id !== 'saved' || settings?.savedPostsEnabled === 1).map(item => {
           const active = activeView === item.id
           return (
-            <button key={item.id} onClick={() => setActiveView(item.id)} style={{
+            <button key={item.id} onClick={() => setActiveView(item.id)} onPointerEnter={() => { if (item.id === 'feed') prefetchNetworkFeed(queryClient) }} onPointerDown={() => { if (item.id === 'feed') prefetchNetworkFeed(queryClient) }} onFocus={() => { if (item.id === 'feed') prefetchNetworkFeed(queryClient) }} style={{
               display: 'flex', alignItems: 'center', gap: '12px',
               width: '100%', padding: '10px 12px', borderRadius: '8px', border: 'none',
               cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-sans)',

@@ -7,6 +7,8 @@
 
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { prefetchNetworkFeed } from '../api-client/timeline'
 import { useUIStore } from '../store/ui'
 import { hapticSelection } from '../lib/haptics'
 import { useAutoHideNavigation } from '../hooks/useAutoHideNavigation'
@@ -78,6 +80,7 @@ const TABS: { id: TabId; label: string; icon: (active: boolean) => ReactNode }[]
 ]
 
 export default function BottomTabBar() {
+  const queryClient = useQueryClient()
   const activeView = useUIStore(s => s.activeView)
   const setActiveView = useUIStore(s => s.setActiveView)
   const messagesOpen = useUIStore(s => s.messagesOpen)
@@ -129,6 +132,9 @@ export default function BottomTabBar() {
           <button
             key={tab.id}
             onClick={() => onTab(tab)}
+            onPointerEnter={() => { if (tab.id === 'feed') prefetchNetworkFeed(queryClient) }}
+            onPointerDown={() => { if (tab.id === 'feed') prefetchNetworkFeed(queryClient) }}
+            onFocus={() => { if (tab.id === 'feed') prefetchNetworkFeed(queryClient) }}
             aria-label={tab.label}
             aria-current={active ? 'page' : undefined}
             style={{
