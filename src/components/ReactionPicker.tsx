@@ -35,8 +35,8 @@ export default function ReactionPicker({
     <div ref={control} className="reaction-control">
       <button
         disabled={disabled}
-        aria-label={selected ? `Remove ${selected.label} reaction` : "React with Amen"}
-        title={selected?.label ?? "Amen · hold for more reactions"}
+        aria-label={selected ? `Remove ${selected.label} reaction` : "Choose a reaction"}
+        title={selected?.label ?? "Choose a reaction"}
         aria-pressed={!!value}
         onPointerDown={() => {
           held.current = false
@@ -49,7 +49,10 @@ export default function ReactionPicker({
         onPointerCancel={cancelHold}
         onPointerMove={cancelHold}
         onClick={() => {
-          if (!held.current) onChange(value ? null : "amen")
+          if (!held.current) {
+            if (value) onChange(null)
+            else setOpen(true)
+          }
           held.current = false
         }}
       >
