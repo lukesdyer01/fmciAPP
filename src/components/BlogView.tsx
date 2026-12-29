@@ -364,8 +364,8 @@ export default function BlogView() {
     const bDate = Date.parse(b.date) || bCreated
     return bDate - aDate || bCreated - aCreated
   })
-  const featuredPosts = filtered.slice(0, 5)
-  const listPosts = filtered.slice(5)
+  const featuredPosts = filtered.slice(0, 6)
+  const listPosts = filtered.slice(6)
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto' }}>
