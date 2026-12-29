@@ -419,6 +419,9 @@ export default function PostCard({ post, initialCommentId, imagePriority = false
                   if (seg.kind === 'mention') {
                     return <span key={j} onClick={() => openProfile(seg.userId)} style={{ color: 'var(--color-navy-text)', fontWeight: 700, cursor: 'pointer' }}>{seg.text}</span>
                   }
+                  if (seg.kind === 'url') {
+                    return <a key={j} href={seg.href} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-navy-text)', textDecoration: 'underline', overflowWrap: 'anywhere' }}>{seg.text}</a>
+                  }
                   return <span key={j}>{seg.text}</span>
                 })}
               </p>

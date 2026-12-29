@@ -53,22 +53,22 @@ function escapeRegExp(s: string): string {
 
 export type Segment =
   | { kind: 'text'; text: string }
+  | { kind: 'url'; text: string; href: string }
   | { kind: 'hashtag'; text: string; tag: string }
   | { kind: 'mention'; text: string; userId: string }
 
 /**
- * Splits a line into plain text, #hashtags and @mentions. Only names the post
+ * Splits a line into plain text, URLs, #hashtags and @mentions. Only names the post
  * actually recorded as tagged become mentions, so an @ someone merely typed
  * stays plain text rather than pretending to link somewhere.
  */
 export function segmentLine(line: string, tagged: TaggedUser[]): Segment[] {
   // Longest first, so "@John Smithson" wins over "@John Smith".
   const byLength = [...tagged].sort((a, b) => b.name.length - a.name.length)
-  // `(?!)` can never match, keeping group 1 the mention and group 2 the hashtag
-  // even when nobody is tagged — otherwise the numbering shifts and hashtags
-  // start being read as mentions.
+  // `(?!)` can never match, keeping the mention group present even when nobody is tagged.
+  // URLs come first so fragments and @ signs inside a URL stay part of the link.
   const mentionAlt = byLength.map(t => escapeRegExp(`@${t.name}`)).join('|') || '(?!)'
-  const pattern = new RegExp(`(${mentionAlt})|(#[\\p{L}\\d_]+)`, 'gu')
+  const pattern = new RegExp(`((?:https?:\\/\\/|www\\.)[^\\s<>"']+)|(${mentionAlt})|(#[\\p{L}\\d_]+)`, 'giu')
 
   const out: Segment[] = []
   let last = 0
@@ -76,12 +76,18 @@ export function segmentLine(line: string, tagged: TaggedUser[]): Segment[] {
     const i = m.index ?? 0
     if (i > last) out.push({ kind: 'text', text: line.slice(last, i) })
     if (m[1]) {
-      const user = byLength.find(t => `@${t.name}` === m[1])
+      const rawUrl = m[1]
+      const url = trimUrlPunctuation(rawUrl)
+      const trailing = rawUrl.slice(url.length)
+      if (url) out.push({ kind: 'url', text: url, href: /^www\./i.test(url) ? `https://${url}` : url })
+      if (trailing) out.push({ kind: 'text', text: trailing })
+    } else if (m[2]) {
+      const user = byLength.find(t => `@${t.name}` === m[2])
       out.push(user
-        ? { kind: 'mention', text: m[1], userId: user.id }
-        : { kind: 'text', text: m[1] })
+        ? { kind: 'mention', text: m[2], userId: user.id }
+        : { kind: 'text', text: m[2] })
     } else {
-      const tag = m[2]!
+      const tag = m[3]!
       out.push(tag.length > 1
         ? { kind: 'hashtag', text: tag, tag: tag.slice(1).toLowerCase() }
         : { kind: 'text', text: tag })
@@ -90,4 +96,12 @@ export function segmentLine(line: string, tagged: TaggedUser[]): Segment[] {
   }
   if (last < line.length) out.push({ kind: 'text', text: line.slice(last) })
   return out
+}
+
+function trimUrlPunctuation(value: string): string {
+  let result = value.replace(/[.,!?;:]+$/u, '')
+  for (const [close, open] of [[')', '('], [']', '['], ['}', '{']]) {
+    while (result.endsWith(close) && result.split(close).length > result.split(open).length) result = result.slice(0, -1)
+  }
+  return result
 }
