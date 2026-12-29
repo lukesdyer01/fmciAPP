@@ -26,7 +26,7 @@ export function prefetchNetworkFeed(client: QueryClient) {
     queryKey: timelineKey(),
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => fetchTimelinePage({ cursor: String(pageParam) }, signal),
-    getNextPageParam: page => page.nextCursor ?? undefined,
+    getNextPageParam: (page: TimelinePage) => page.nextCursor ?? undefined,
     staleTime: 30_000,
   })
   void client.prefetchQuery({
