@@ -362,6 +362,8 @@ export default function BlogView() {
     const bDate = Date.parse(b.date) || bCreated
     return bDate - aDate || bCreated - aCreated
   })
+  const featuredPosts = filtered.slice(0, 10)
+  const listPosts = filtered.slice(10)
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto' }}>
@@ -414,7 +416,7 @@ export default function BlogView() {
       )}
 
       <div className="grid-2-lg">
-        {filtered.map(post => (
+        {featuredPosts.map(post => (
           <div key={post.id} onClick={() => viewBlogPost(post.id)} style={{
             backgroundColor: 'var(--color-card)', borderRadius: '14px', border: '1px solid var(--color-border)',
             overflow: 'hidden', cursor: 'pointer', display: 'flex', flexDirection: 'column',
@@ -450,6 +452,27 @@ export default function BlogView() {
           </div>
         ))}
       </div>
+      {listPosts.length > 0 && (
+        <section aria-label="More blog posts" style={{ marginTop: '18px', backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)', borderRadius: '14px', overflow: 'hidden' }}>
+          {listPosts.map((post, index) => (
+            <button
+              key={post.id}
+              type="button"
+              onClick={() => viewBlogPost(post.id)}
+              style={{ display: 'block', width: '100%', padding: '16px 18px', border: 0, borderBottom: index < listPosts.length - 1 ? '1px solid var(--color-border-light)' : 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
+            >
+              {post.tags.length > 0 && (
+                <span style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '7px' }}>
+                  {post.tags.slice(0, 3).map(tag => <TagPill key={tag} tag={tag} active={false} />)}
+                </span>
+              )}
+              <span style={{ display: 'block', fontSize: '16px', fontWeight: 800, color: 'var(--color-text-1)', lineHeight: 1.4 }}>{post.title}</span>
+              {snippetFor(post) && <span style={{ display: 'block', margin: '5px 0 8px', fontSize: '13px', color: 'var(--color-text-2)', lineHeight: 1.5 }}>{snippetFor(post)}…</span>}
+              <span style={{ display: 'block', fontSize: '12px', color: 'var(--color-text-3)' }}>{post.authorName} · {formatDate(post.date)}</span>
+            </button>
+          ))}
+        </section>
+      )}
     </div>
   )
 }
