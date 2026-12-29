@@ -181,7 +181,9 @@ function BlogPostDetailView({ post: initialPost, onBack, onChanged }: { post: Bl
       }}>← Back to Blog</button>
 
       {post.thumbnailUrl && (
-        <img src={post.thumbnailUrl} alt="" style={{ width: '100%', maxHeight: '360px', objectFit: 'cover', borderRadius: '14px', marginBottom: '20px', display: 'block' }} />
+        <div style={{ width: '100%', aspectRatio: '1080 / 608', overflow: 'hidden', borderRadius: '14px', marginBottom: '20px', backgroundColor: 'var(--color-surface)' }}>
+          <img src={post.thumbnailUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+        </div>
       )}
 
       {post.tags.length > 0 && (
@@ -362,8 +364,8 @@ export default function BlogView() {
     const bDate = Date.parse(b.date) || bCreated
     return bDate - aDate || bCreated - aCreated
   })
-  const featuredPosts = filtered.slice(0, 10)
-  const listPosts = filtered.slice(10)
+  const featuredPosts = filtered.slice(0, 5)
+  const listPosts = filtered.slice(5)
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto' }}>
@@ -422,11 +424,11 @@ export default function BlogView() {
             overflow: 'hidden', cursor: 'pointer', display: 'flex', flexDirection: 'column',
           }}>
             <div style={{
-              height: '160px', flexShrink: 0,
+              width: '100%', aspectRatio: '1080 / 608', flexShrink: 0,
               background: post.thumbnailUrl ? undefined : 'linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-mid) 100%)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '32px',
             }}>
-              {post.thumbnailUrl ? <img src={post.thumbnailUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '📝'}
+              {post.thumbnailUrl ? <img src={post.thumbnailUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : '📝'}
             </div>
             <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
               {post.tags.length > 0 && (
