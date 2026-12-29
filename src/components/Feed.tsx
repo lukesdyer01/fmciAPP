@@ -7,6 +7,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { fetchTimelinePage, timelineKey } from '../api-client/timeline'
 import Stories from './Stories'
 import PeopleYouMayKnow from './PeopleYouMayKnow'
+import MinistriesYouMayKnow from './MinistriesYouMayKnow'
 import RecommendedResources from './RecommendedResources'
 import FeedResourceCarousel from './FeedResourceCarousel'
 import GivingBanner from './GivingBanner'
@@ -152,6 +153,7 @@ function MainFeed() {
     setSuggestionsVersion(version => version + 1)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['people-suggestions'] }),
+      queryClient.invalidateQueries({ queryKey: ['ministry-suggestions'] }),
       queryClient.invalidateQueries({ queryKey: ['resource-suggestions'] }),
       queryClient.invalidateQueries({ queryKey: ['feed-resource-carousels'] }),
       queryClient.invalidateQueries({ queryKey: ['stories'] }),
@@ -187,6 +189,8 @@ function MainFeed() {
   const carouselSlots = firstPageCount < 5
     ? [0, 1, 2, 3, 4]
     : [0.15, 0.35, 0.55, 0.75, 0.95].map(position => Math.floor(firstPageCount * position))
+  let ministryCarouselSlot = firstPageCount < 5 ? 5 : carouselSlots[3] + 2
+  while (carouselSlots.includes(ministryCarouselSlot) || [4, 8, 12].includes(ministryCarouselSlot)) ministryCarouselSlot++
   const visibleResourceCount = (feedResources.data ?? []).filter(resource =>
     resource.showInMainFeed !== false && ['Book', 'Video', 'Podcast'].includes(resource.type)
   ).length
@@ -283,6 +287,7 @@ function MainFeed() {
             {showDiscovery && index === carouselSlots[1] && <RecommendedResources key={`resources-${suggestionsVersion}`} />}
             {showDiscovery && index === carouselSlots[2] && <FeedResourceCarousel type="Podcast" title="Podcasts" resources={feedResources.data ?? []} />}
             {showDiscovery && index === carouselSlots[3] && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
+            {showDiscovery && index === ministryCarouselSlot && <MinistriesYouMayKnow key={`ministries-${suggestionsVersion}`} />}
             {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} />}
             {showDiscovery && index === 4 && <GivingBanner />}
             {showDiscovery && index === 8 && <AboutBanner />}
