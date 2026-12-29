@@ -1,5 +1,6 @@
 import {useReady} from '../lib/performance'
 import { signal } from '../lib/friction'
+import './GivingBanner.css'
 import MemberLocationFields from './MemberLocationFields'
 import { readMemberLocation, formatMemberLocation } from '../lib/memberLocation'
 import { useState, useEffect, useRef } from 'react'
@@ -720,19 +721,28 @@ export default function OrgView() {
 
   return (
     <div className="org-view-container" style={{ maxWidth: '960px', margin: '0 auto', paddingRight: managingOrg ? '440px' : '0', transition: 'padding-right 0.25s' }}>
-      {/* Header */}
-      <div style={{ backgroundColor: 'var(--color-card)', borderRadius: '12px', border: '1px solid var(--color-border)', padding: '20px 24px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h1 style={{ margin: '0 0 4px', fontSize: '22px', fontWeight: 800, color: 'var(--color-navy-text)', fontFamily: 'var(--font-serif)' }}>Ministries</h1>
-          <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-2)' }}>Churches, ministries, and networks across the FMCI network</p>
+      <section className="fmci-giving-banner ministry-create-banner" aria-labelledby="ministry-create-title">
+        <svg className="fmci-giving-art" viewBox="0 0 320 300" aria-hidden="true">
+          <circle cx="220" cy="150" r="145" />
+          <circle cx="220" cy="150" r="105" />
+          <circle cx="220" cy="150" r="65" />
+          <path d="M220 85c5 31 18 48 47 65-29 17-42 34-47 65-5-31-18-48-47-65 29-17 42-34 47-65Z" />
+        </svg>
+        <div className="fmci-giving-copy">
+          <span className="fmci-giving-eyebrow">Ministry Directory</span>
+          <h1 id="ministry-create-title">Add your ministry to FMCI</h1>
+          <p>Create a page for your church, ministry, or network and connect with the FMCI community.</p>
+          <span className="fmci-giving-note">Explore churches, ministries, and networks across FMCI.</span>
         </div>
-        <button
-          onClick={() => setShowCreate(v => !v)}
-          style={{ padding: '10px 22px', borderRadius: '8px', border: 'none', backgroundColor: showCreate ? 'var(--color-border)' : 'var(--color-navy)', color: showCreate ? 'var(--color-text-1)' : '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
-        >{showCreate ? 'Cancel' : '+ New Ministry'}</button>
-      </div>
+        <div className="fmci-giving-action">
+          <button type="button" onClick={() => setShowCreate(v => !v)} aria-expanded={showCreate} aria-controls="create-ministry-form">
+            {showCreate ? 'Cancel' : '+ New Ministry'} <span aria-hidden="true">→</span>
+          </button>
+          <span>{showCreate ? 'Close ministry form' : 'Create a ministry page'}</span>
+        </div>
+      </section>
 
-      {showCreate && <CreateOrgForm onCreated={handleOrgCreated} />}
+      {showCreate && <div id="create-ministry-form"><CreateOrgForm onCreated={handleOrgCreated} /></div>}
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>

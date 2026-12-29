@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FMCI achievements profile mockup</title>
+    <style>
+      :root { font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1a2a4a; background: #f0f2f5; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f0f2f5; }
+      .screen { width: min(100%, 430px); min-height: 100vh; margin: 0 auto; padding-bottom: 78px; background: #f0f2f5; }
+      header { height: 60px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; }
+      header strong { font-size: 18px; }
+      .avatar-small { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #e7f0fd; color: #1877f2; font-size: 13px; font-weight: 700; }
+      .profile { padding: 24px 22px 18px; background: #1a2a4a; color: #fff; text-align: center; }
+      .avatar { width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; border: 3px solid #fff; background: #dbe6f3; color: #1a2a4a; font-size: 25px; font-weight: 800; }
+      .profile h1 { margin: 0; font-size: 21px; }
+      .profile p { margin: 5px 0 0; color: #d7dfed; font-size: 12px; }
+      .stats { display: flex; justify-content: space-around; margin: 18px -22px -18px; padding: 13px 4px; background: rgba(255,255,255,.08); }
+      .stats div { min-width: 0; color: #d7dfed; font-size: 11px; }
+      .stats b { display: block; margin-bottom: 2px; color: #fff; font-size: 16px; }
+      main { padding: 14px; }
+      .card { padding: 18px 14px; border: 1px solid #dde1e7; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px rgba(20,35,60,.05); }
+      .card h2 { margin: 0; font-size: 19px; }
+      .subtitle { margin: 5px 0 14px; color: #5a6478; font-size: 12px; line-height: 1.45; }
+      .count { display: inline-block; margin-bottom: 14px; padding: 6px 10px; border: 1px solid #e8d38a; border-radius: 999px; background: #fdf8ed; color: #80621b; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+      .badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .badge { min-height: 135px; padding: 12px 10px; border: 1px solid #dde1e7; border-radius: 13px; background: #fafbfc; }
+      .badge.earned { border-color: #b9dec8; background: #f2fbf5; }
+      .icon { width: 38px; height: 38px; margin-bottom: 8px; border-radius: 12px; display: grid; place-items: center; background: #fdf0cc; color: #a87819; font-size: 20px; }
+      .badge h3 { margin: 0 0 4px; font-size: 13px; line-height: 1.25; }
+      .badge p { margin: 0 0 9px; color: #5a6478; font-size: 10px; }
+      .status { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #ecfdf5; color: #047857; font-size: 9px; font-weight: 800; }
+      .progress-label { display: flex; justify-content: space-between; margin: 8px 0 5px; color: #5a6478; font-size: 9px; }
+      .track { height: 6px; overflow: hidden; border-radius: 99px; background: #e9edf2; }
+      .track span { display: block; height: 100%; border-radius: inherit; background: #c89b3c; }
+      .note { margin: 14px 2px 0; color: #7a8495; font-size: 10px; text-align: center; }
+      nav { position: fixed; z-index: 2; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 430px); display: flex; justify-content: space-around; padding: 10px 4px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #dde1e7; background: #fff; }
+      nav span { color: #5a6478; font-size: 10px; text-align: center; }
+      nav b { display: block; margin-bottom: 3px; color: #1a2a4a; font-size: 17px; }
+      nav .active, nav .active b { color: #a87819; font-weight: 700; }
+      @media (min-width: 600px) { body { padding: 24px 0; } .screen { min-height: 844px; border: 1px solid #d7dce4; border-radius: 22px; overflow: hidden; box-shadow: 0 16px 45px rgba(20,35,60,.14); } nav { bottom: 24px; border-radius: 0 0 22px 22px; } }
+    </style>
+  </head>
+  <body>
+    <div class="screen">
+      <header><strong>FMCI Network</strong><span class="avatar-small">L</span></header>
+      <section class="profile">
+        <div class="avatar">LD</div>
+        <h1>Luke Dyer</h1>
+        <p>FMCI member · Chicago, IL</p>
+        <div class="stats"><div><b>42</b>Posts</div><div><b>16</b>Groups</div><div><b>28</b>Connections</div></div>
+      </section>
+      <main>
+        <section class="card" aria-labelledby="achievements-heading">
+          <h2 id="achievements-heading">Achievements</h2>
+          <p class="subtitle">Small milestones in your FMCI community</p>
+          <span class="count">2 EARNED · 2 IN PROGRESS</span>
+          <div class="badges">
+            <article class="badge earned"><div class="icon" aria-hidden="true">✎</div><h3>First Post</h3><p>Your voice is here</p><span class="status">EARNED</span></article>
+            <article class="badge earned"><div class="icon" aria-hidden="true">♧</div><h3>Found Your Group</h3><p>Joined your first group</p><span class="status">EARNED</span></article>
+            <article class="badge"><div class="icon" aria-hidden="true">▦</div><h3>Event Friend</h3><p>5 event RSVPs</p><div class="progress-label"><span>Progress</span><span>3 of 5</span></div><div class="track"><span style="width:60%"></span></div></article>
+            <article class="badge"><div class="icon" aria-hidden="true">♡</div><h3>Encourager</h3><p>10 reactions</p><div class="progress-label"><span>Progress</span><span>7 of 10</span></div><div class="track"><span style="width:70%"></span></div></article>
+          </div>
+          <p class="note">Concept examples · names and milestones are for review</p>
+        </section>
+      </main>
+      <nav aria-label="Main navigation"><span><b>⌂</b>Home</span><span><b>♧</b>Groups</span><span><b>▦</b>Events</span><span><b>♧</b>Prayer</span><span class="active"><b>●</b>Profile</span></nav>
+    </div>
+  </body>
+</html>

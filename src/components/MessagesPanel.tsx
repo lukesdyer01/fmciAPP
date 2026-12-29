@@ -15,6 +15,7 @@ import {
 import { useBlockMember, useUnblockMember, useBlockedMembers } from '../api-client/moderation'
 import { useSwipeBack } from '../hooks/useSwipeBack'
 import { hapticSuccess } from '../lib/haptics'
+import { optimizePostImage } from '../lib/postImage'
 
 function timeAgo(iso: string) {
   const ms = Date.now() - new Date(iso).getTime()
@@ -137,7 +138,7 @@ function ConversationList({ conversations, archived, loading, activeId, onSelect
               fontSize: '12px', color: conv.unreadCount > 0 ? 'var(--color-text-1)' : 'var(--color-text-3)',
               fontWeight: conv.unreadCount > 0 ? 700 : 400,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>{conv.lastMessage?.text ?? 'Say hello…'}</div>
+            }}>{conv.lastMessage?.text || (conv.lastMessage ? '📷 Image' : 'Say hello…')}</div>
           </div>
           {conv.unreadCount > 0 && !archived && (
             <div style={{
@@ -171,6 +172,11 @@ function Thread({ conversation, onBack, onMenu }: {
   const { data: messages, isLoading } = useConversationMessages(conversation.id)
   const sendMessage = useSendMessage()
   const [text, setText] = useState('')
+  const [image, setImage] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState('')
+  const [imageError, setImageError] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const imageInput = useRef<HTMLInputElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const targetRef = useRef<HTMLDivElement>(null)
   const targetMessageId = useUIStore(s => s.messageTargetMessageId)
@@ -187,12 +193,39 @@ function Thread({ conversation, onBack, onMenu }: {
     bottomRef.current?.scrollIntoView({ block: 'end' })
   }, [messages?.length, targetMessageId])
 
-  function handleSend() {
-    if (!text.trim() || sendMessage.isPending) return
+  async function handleSend() {
+    if ((!text.trim() && !image) || sendMessage.isPending || uploading) return
     hapticSuccess()
-    sendMessage.mutate({ conversationId: conversation.id, text: text.trim() }, {
-      onSuccess: () => setText(''),
-    })
+    setImageError('')
+    let imagePath: string | undefined
+    try {
+      setUploading(true)
+      if (image) {
+        const optimized = await optimizePostImage(image)
+        if (optimized.extension !== 'jpg') throw new Error('Please choose a still photo to share in messages.')
+        const id = crypto.randomUUID()
+        const result = await api<{ imagePath: string }>(`/conversations/${conversation.id}/images/${id}`, {
+          method: 'PUT', body: optimized.blob, headers: { 'Content-Type': 'image/jpeg' },
+        })
+        imagePath = result.imagePath
+      }
+      sendMessage.mutate({ conversationId: conversation.id, text: text.trim(), imagePath }, {
+        onSuccess: () => { setText(''); setImage(null); setImagePreview(''); },
+        onError: error => setImageError(error.message),
+      })
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : 'Unable to send image.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  function chooseImage(file?: File) {
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+    setImageError('')
+    setImage(file ?? null)
+    setImagePreview(file ? URL.createObjectURL(file) : '')
+    if (!file && imageInput.current) imageInput.current.value = ''
   }
 
   return (
@@ -225,14 +258,18 @@ function Thread({ conversation, onBack, onMenu }: {
                 backgroundColor: mine ? 'var(--color-navy)' : 'var(--color-surface)',
                 color: mine ? '#fff' : 'var(--color-text-1)',
                 fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-              }}>{m.text}</div>
+              }}>{m.text && <div>{m.text}</div>}{m.imageUrl && <img src={m.imageUrl} alt="Image shared in message" loading="lazy" style={{ display: 'block', maxWidth: 'min(100%, 320px)', maxHeight: 360, objectFit: 'contain', borderRadius: 10, marginTop: m.text ? 8 : 0 }} />}</div>
             </div>
           )
         })}
         <div ref={bottomRef} />
       </div>
 
+      {imagePreview && <div style={{ padding: '8px 16px 0', position: 'relative', width: 'fit-content' }}><img src={imagePreview} alt="Image ready to send" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 8 }} /><button type="button" aria-label="Remove image" onClick={() => chooseImage()} style={{ marginLeft: 8 }}>Remove</button></div>}
+      {imageError && <div role="alert" style={{ padding: '4px 16px', color: 'var(--color-red-text)', fontSize: 12 }}>{imageError}</div>}
       <div style={{ display: 'flex', gap: '8px', padding: '12px 16px', borderTop: '1px solid var(--color-border)' }}>
+        <input ref={imageInput} type="file" accept="image/*" hidden onChange={e => chooseImage(e.target.files?.[0])} />
+        <button type="button" aria-label="Attach image" title="Attach image" onClick={() => imageInput.current?.click()} disabled={uploading || sendMessage.isPending} style={{ border: 'none', background: 'none', color: 'var(--color-navy)', fontSize: 20, cursor: 'pointer' }}>＋</button>
         <input
           value={text}
           onChange={e => setText(e.target.value)}
@@ -244,12 +281,12 @@ function Thread({ conversation, onBack, onMenu }: {
             backgroundColor: 'var(--color-surface)', outline: 'none',
           }}
         />
-        <button onClick={handleSend} disabled={!text.trim() || sendMessage.isPending} style={{
+        <button onClick={handleSend} disabled={(!text.trim() && !image) || sendMessage.isPending || uploading} style={{
           padding: '9px 18px', borderRadius: '20px', border: 'none',
-          backgroundColor: text.trim() ? 'var(--color-navy)' : 'var(--color-border)',
-          color: text.trim() ? '#fff' : 'var(--color-text-3)',
-          fontSize: '13px', fontWeight: 700, cursor: text.trim() ? 'pointer' : 'default', fontFamily: 'var(--font-sans)',
-        }}>Send</button>
+          backgroundColor: text.trim() || image ? 'var(--color-navy)' : 'var(--color-border)',
+          color: text.trim() || image ? '#fff' : 'var(--color-text-3)',
+          fontSize: '13px', fontWeight: 700, cursor: text.trim() || image ? 'pointer' : 'default', fontFamily: 'var(--font-sans)',
+        }}>{uploading ? 'Uploading…' : 'Send'}</button>
       </div>
     </div>
   )

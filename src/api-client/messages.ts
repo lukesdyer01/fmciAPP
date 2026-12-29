@@ -17,6 +17,7 @@ export interface Message {
   id: string
   senderId: string
   text: string
+  imageUrl?: string | null
   createdAt: string
 }
 
@@ -64,8 +65,8 @@ export function useStartConversation() {
 export function useSendMessage() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ conversationId, text }: { conversationId: string; text: string }) =>
-      api<Message>(`/conversations/${conversationId}/messages`, { method: 'POST', body: JSON.stringify({ text }) }),
+    mutationFn: ({ conversationId, text, imagePath }: { conversationId: string; text: string; imagePath?: string }) =>
+      api<Message>(`/conversations/${conversationId}/messages`, { method: 'POST', body: JSON.stringify({ text, imagePath }) }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: messageKeys.thread(vars.conversationId) })
       qc.invalidateQueries({ queryKey: messageKeys.list() })

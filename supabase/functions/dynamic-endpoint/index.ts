@@ -2094,22 +2094,59 @@ app.get(`${BASE}/conversations/:id/messages`, async (c) => {
   if (!conv || !conv.participantIds.includes(caller.id)) return c.json({ error: "Conversation not found" }, 404);
   const updated = { ...conv, lastReadAt: { ...(conv.lastReadAt ?? {}), [caller.id]: new Date().toISOString() } };
   await kv.set("conversations", conversations.map((x: any) => x.id === id ? updated : x));
-  return c.json(Array.isArray(conv.messages) ? conv.messages : []);
+  const messages = Array.isArray(conv.messages) ? conv.messages : [];
+  const hydrated = await Promise.all(messages.map(async (message: any) => {
+    if (!message.imagePath) return message;
+    const { data, error } = await kvClient().storage.from("messages").createSignedUrl(message.imagePath, 3600);
+    if (error) throw error;
+    return { ...message, imageUrl: data.signedUrl };
+  }));
+  return c.json(hydrated);
 });
 
-app.post(`${BASE}/conversations/:id/messages`, async (c) => {
+app.put(`${BASE}/conversations/:id/images/:imageId`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
-  const { id } = c.req.param();
-  const { text } = await c.req.json();
-  if (!text || !String(text).trim()) return c.json({ error: "Message text is required" }, 400);
+  const { id, imageId } = c.req.param();
+  if (!/^[0-9a-f-]{36}$/i.test(imageId)) return c.json({ error: "Invalid image upload" }, 400);
   const conversations = await kv.get("conversations") ?? [];
   const conv = conversations.find((x: any) => x.id === id);
   if (!conv || !conv.participantIds.includes(caller.id)) return c.json({ error: "Conversation not found" }, 404);
   for (const participant of conv.participantIds) {
     if (participant !== caller.id && await membersBlocked(caller.id, participant)) return c.json({ error: "This conversation is unavailable" }, 403);
   }
-  const message = { id: `m${Date.now()}`, senderId: caller.id, text: String(text).trim(), createdAt: new Date().toISOString() };
+  const reader = c.req.raw.body?.getReader();
+  if (!reader) return c.json({ error: "Choose an image" }, 400);
+  const chunks: Uint8Array[] = []; let size = 0;
+  while (true) {
+    const { value, done } = await reader.read(); if (done) break;
+    size += value.length;
+    if (size > 500_000) { await reader.cancel(); return c.json({ error: "Image must be 500 KB or smaller" }, 413); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return c.json({ error: "Choose a JPEG image" }, 415);
+  const imagePath = `${caller.id}/${id}/${imageId}.jpg`;
+  const { error } = await kvClient().storage.from("messages").upload(imagePath, bytes, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
+  if (error) return c.json({ error: "Unable to upload image. Please try again." }, 500);
+  return c.json({ imagePath }, 201);
+});
+
+app.post(`${BASE}/conversations/:id/messages`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!caller) return c.json({ error: "Must be signed in" }, 401);
+  const { id } = c.req.param();
+  const { text, imagePath } = await c.req.json();
+  if ((!text || !String(text).trim()) && !imagePath) return c.json({ error: "Write a message or attach an image" }, 400);
+  const conversations = await kv.get("conversations") ?? [];
+  const conv = conversations.find((x: any) => x.id === id);
+  if (!conv || !conv.participantIds.includes(caller.id)) return c.json({ error: "Conversation not found" }, 404);
+  for (const participant of conv.participantIds) {
+    if (participant !== caller.id && await membersBlocked(caller.id, participant)) return c.json({ error: "This conversation is unavailable" }, 403);
+  }
+  if (imagePath && !new RegExp(`^${caller.id}/${id}/[0-9a-f-]{36}\\.jpg$`, "i").test(String(imagePath))) return c.json({ error: "Invalid image attachment" }, 400);
+  const message = { id: `m${Date.now()}`, senderId: caller.id, text: String(text ?? "").trim(), ...(imagePath ? { imagePath } : {}), createdAt: new Date().toISOString() };
   const messages = [...(Array.isArray(conv.messages) ? conv.messages : []), message];
   // A new message resurfaces the conversation for anyone who deleted it —
   // the other person reaching out again is exactly when it should come back.
@@ -2123,7 +2160,7 @@ app.post(`${BASE}/conversations/:id/messages`, async (c) => {
   for (const uid of conv.participantIds.filter((u: string) => u !== caller.id)) {
     sendPushToUser(uid, {
       title: senderName,
-      body: message.text.length > 120 ? message.text.slice(0, 117) + "…" : message.text,
+      body: message.text ? (message.text.length > 120 ? message.text.slice(0, 117) + "…" : message.text) : "Shared an image",
       url: `/?messageFrom=${encodeURIComponent(caller.id)}&message=${encodeURIComponent(message.id)}`,
       tag: `dm-${id}`,
     }).catch(() => {});

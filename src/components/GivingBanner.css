@@ -35,6 +35,7 @@
   text-transform: uppercase;
 }
 
+.fmci-giving-copy h1,
 .fmci-giving-copy h2 {
   margin: 0 0 7px;
   color: #fff;
@@ -132,6 +133,7 @@
     padding: 18px;
   }
 
+  .fmci-giving-copy h1,
   .fmci-giving-copy h2 {
     max-width: 260px;
   }
