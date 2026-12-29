@@ -54,11 +54,14 @@ export default function DirectoryView() {
   }, [])
   const directory = useQuery({
     queryKey: ['directory', currentUser?.id, 'withTotal'],
-    queryFn: ({ signal }) => api<{ members: Member[]; activeTotal: number }>('/members?includeTotal=1', { signal }),
+    queryFn: ({ signal }) => api<{ members: Member[]; activeTotal?: number } | Member[]>('/members?includeTotal=1', { signal }),
     enabled: !!currentUser,
     staleTime: 120_000,
   })
-  const members = directory.data?.members ?? []
+  const members = Array.isArray(directory.data) ? directory.data : directory.data?.members ?? []
+  const activeTotal = !Array.isArray(directory.data) && typeof directory.data?.activeTotal === 'number'
+    ? directory.data.activeTotal
+    : members.length
   const loading = directory.isPending
   useReady('directory', directory.isSuccess)
   const loadMembers = () => directory.refetch()
@@ -107,7 +110,7 @@ export default function DirectoryView() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
           <div>
-            <h1 style={{ margin: '0 0 2px', fontSize: '20px', fontWeight: 800, color: 'var(--color-navy-text)', fontFamily: 'var(--font-serif)' }}>Member Directory{directory.data && <span style={{ marginLeft: '8px', fontSize: '16px', fontWeight: 600, color: 'var(--color-text-2)' }}>({directory.data.activeTotal.toLocaleString()} active)</span>}</h1>
+            <h1 style={{ margin: '0 0 2px', fontSize: '20px', fontWeight: 800, color: 'var(--color-navy-text)', fontFamily: 'var(--font-serif)' }}>Member Directory{directory.data && <span style={{ marginLeft: '8px', fontSize: '16px', fontWeight: 600, color: 'var(--color-text-2)' }}>({activeTotal.toLocaleString()} active)</span>}</h1>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-2)' }}>Verified FMCI members, leaders, and ministry partners worldwide</p>
           </div>
           {!isMobile && <div style={{ display: 'flex', gap: '6px' }}>
