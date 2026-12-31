@@ -11,6 +11,7 @@ import { geocodeQueries, geocodeOnCooldown } from "./mapLocations.ts";
 import { registerStories } from "./stories.ts";
 import { contentSafetyIssue } from "./contentSafety.ts";
 import { calculateDashboardMetrics } from "./dashboardMetrics.ts";
+import { analyticsWindowDays, buildMemberActivity, totalSessionMinutes } from "./analyticsMetrics.ts";
 import { Hono, type Context } from "npm:hono@4.11.7";
 import { cors } from "npm:hono@4.11.7/cors";
 import { logger } from "npm:hono@4.11.7/logger";
@@ -3269,11 +3270,8 @@ app.get(`${BASE}/analytics/active-users`, async (c) => {
 // Shared by GET /analytics/summary (network-wide, or scoped to one user via
 // ?userId=) — factored out so per-user analytics reuses the exact same
 // aggregation instead of a parallel implementation drifting out of sync.
-function buildAnalyticsSummary(sessions: any[], pageviews: any[]) {
-  const totalMinutes = sessions.reduce((sum: number, s: any) => {
-    const mins = (new Date(s.lastSeenAt).getTime() - new Date(s.startedAt).getTime()) / 60000;
-    return sum + Math.max(0, mins);
-  }, 0);
+function buildAnalyticsSummary(sessions: any[], pageviews: any[], days = 90) {
+  const totalMinutes = totalSessionMinutes(sessions, days);
 
   function countBy(items: any[], key: string): { name: string; count: number }[] {
     const counts = new Map<string, number>();
@@ -3298,7 +3296,7 @@ function buildAnalyticsSummary(sessions: any[], pageviews: any[]) {
   const topPages = [...topPagesCounts.entries()].map(([view, count]) => ({ view, count })).sort((a, b) => b.count - a.count).slice(0, 10);
 
   const dailyMap = new Map<string, { sessions: Set<string>; pageViews: number }>();
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < days; i++) {
     const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
     dailyMap.set(d, { sessions: new Set(), pageViews: 0 });
   }
@@ -3321,6 +3319,7 @@ function buildAnalyticsSummary(sessions: any[], pageviews: any[]) {
       sessions: sessions.length,
       pageViews: pageviews.length,
       uniqueVisitors,
+      timeOnSiteMinutes: Math.round(totalMinutes),
       avgSessionMinutes: sessions.length > 0 ? Math.round((totalMinutes / sessions.length) * 10) / 10 : 0,
     },
     byDevice,
@@ -3338,10 +3337,13 @@ app.get(`${BASE}/analytics/summary`, async (c) => {
   if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
 
   const userId = c.req.query("userId");
+  const days = analyticsWindowDays(c.req.query("days"), 90);
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   let sessions = pruneAnalytics(await kv.get("analytics_sessions") ?? [], (s: any) => s.lastSeenAt);
   let pageviews = pruneAnalytics(await kv.get("analytics_pageviews") ?? [], (p: any) => p.ts);
   const hidden = new Set((await listAuthUsers()).filter(excluded).map((u:any)=>u.id));
-  sessions = sessions.filter((s:any)=>!hidden.has(s.userId));
+  sessions = sessions.filter((s:any)=>!hidden.has(s.userId) && Date.parse(s.lastSeenAt) >= cutoff);
+  pageviews = pageviews.filter((p:any)=>Date.parse(p.ts) >= cutoff);
   const visibleSessions = new Set(sessions.map((s:any)=>s.sessionId));
   pageviews = pageviews.filter((p:any)=>visibleSessions.has(p.sessionId));
   if (userId) {
@@ -3350,7 +3352,7 @@ app.get(`${BASE}/analytics/summary`, async (c) => {
     pageviews = pageviews.filter((p: any) => sessionIds.has(p.sessionId));
   }
 
-  return c.json(buildAnalyticsSummary(sessions, pageviews));
+  return c.json(buildAnalyticsSummary(sessions, pageviews, days));
 });
 
 // Ranked list of signed-in users by activity — anonymous/signed-out
@@ -3361,26 +3363,23 @@ app.get(`${BASE}/analytics/users`, async (c) => {
   if (!caller) return c.json({ error: "Must be signed in" }, 401);
   if (callerRole(caller) !== "superadmin") return c.json({ error: "Forbidden" }, 403);
 
-  const sessions = pruneAnalytics(await kv.get("analytics_sessions") ?? [], (s: any) => s.lastSeenAt).filter((s: any) => s.userId);
-  const byUser = new Map<string, { sessions: number; pageViews: number; lastSeenAt: string }>();
-  for (const s of sessions) {
-    const entry = byUser.get(s.userId) ?? { sessions: 0, pageViews: 0, lastSeenAt: s.lastSeenAt };
-    entry.sessions += 1;
-    entry.pageViews += s.pageViews ?? 0;
-    if (s.lastSeenAt > entry.lastSeenAt) entry.lastSeenAt = s.lastSeenAt;
-    byUser.set(s.userId, entry);
-  }
-
+  const days = analyticsWindowDays(c.req.query("days"), 30);
+  const sessions = pruneAnalytics(await kv.get("analytics_sessions") ?? [], (s: any) => s.lastSeenAt);
+  const pageviews = pruneAnalytics(await kv.get("analytics_pageviews") ?? [], (p: any) => p.ts);
   const users = await listAuthUsers();
-  const rows = [...byUser.entries()].filter(([id])=>!excluded(users.find((u:any)=>u.id===id))).map(([userId, stats]) => {
-    const u = users.find((x: any) => x.id === userId);
+  const usersById = new Map<string, any>(users.map((user: any) => [String(user.id), user] as const));
+  const rows = buildMemberActivity(sessions, pageviews, days).filter((stats) => {
+    const user = usersById.get(stats.userId);
+    return !!user && !excluded(user);
+  }).map(({ userId, ...stats }) => {
+    const u = usersById.get(userId) as any;
     return {
       userId,
       name: u?.user_metadata?.full_name ?? u?.user_metadata?.name ?? "Unknown",
       avatarUrl: u?.user_metadata?.avatar_url ?? u?.user_metadata?.avatarUrl ?? "",
       ...stats,
     };
-  }).sort((a, b) => b.pageViews - a.pageViews);
+  });
 
   return c.json(rows);
 });
