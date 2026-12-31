@@ -176,10 +176,9 @@ export default function EditProfileModal() {
   async function handleSave() {
     setStatus('saving')
     try {
-      // Profile fields live on the user's own Supabase Auth record — this is the
-      // only per-user store for them, unlike the old shared/global profile endpoint.
-      const { data, error } = await supabase.auth.updateUser({
-        data: {
+      const { user_metadata } = await api<{ user_metadata: Record<string, any> }>('/me/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
           full_name: draft.name,
           avatar_url: draft.avatarUrl,
           bio: draft.bio,
@@ -195,10 +194,9 @@ export default function EditProfileModal() {
           communicationPrefs: draft.communicationPrefs,
           memberSince: draft.memberSince,
           primaryMinistryId: draft.primaryMinistryId,
-        },
+        }),
       })
-      if (error) throw error
-      const approvedRoles = data.user?.user_metadata?.ministryRoles ?? []
+      const approvedRoles = user_metadata?.ministryRoles ?? []
       updateUserProfile({ ...draft, ministryRoles: approvedRoles })
       updateCurrentUser({
         displayName: draft.name,

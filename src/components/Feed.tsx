@@ -11,6 +11,7 @@ import MinistriesYouMayKnow from './MinistriesYouMayKnow'
 import RecommendedResources from './RecommendedResources'
 import FeedResourceCarousel from './FeedResourceCarousel'
 import ResourceFeedCard, { type FeedResource } from './ResourceFeedCard'
+import ResourcePreviewModal from './ResourcePreviewModal'
 import GivingBanner from './GivingBanner'
 import AboutBanner from './AboutBanner'
 import BlogBanner from './BlogBanner'
@@ -123,6 +124,7 @@ function MainFeed() {
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<FeedFilter>('network')
   const [suggestionsVersion, setSuggestionsVersion] = useState(0)
+  const [previewResourceId, setPreviewResourceId] = useState<string | null>(null)
 
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
   const [primaryMinistry, setPrimaryMinistry] = useState<{ id: string; name: string } | null>(null)
@@ -220,6 +222,7 @@ function MainFeed() {
         </div>
       )}
       <Stories />
+      {previewResourceId && <ResourcePreviewModal key={previewResourceId} resourceId={previewResourceId} onClose={() => setPreviewResourceId(null)} />}
       {filter === 'ministry' && primaryMinistry ? (
         // Same composer the ministry's own Feed tab uses — lets an owner/admin
         // choose to post as themselves or as the ministry, and any member
@@ -287,18 +290,18 @@ function MainFeed() {
         const showDiscovery = !isLoading && !isError && filter === 'network' && !activeHashtag
         return (
           <Fragment key={entry ? `${entry.kind}-${entry.id}` : `feed-slot-${index}`}>
-            {showDiscovery && index === carouselSlots[0] && <FeedResourceCarousel type="Video" title="Videos" resources={feedResources.data ?? []} />}
-            {showDiscovery && index === carouselSlots[1] && <RecommendedResources key={`resources-${suggestionsVersion}`} />}
-            {showDiscovery && index === carouselSlots[2] && <FeedResourceCarousel type="Podcast" title="Podcasts" resources={feedResources.data ?? []} />}
+            {showDiscovery && index === carouselSlots[0] && <FeedResourceCarousel type="Video" title="Videos" resources={feedResources.data ?? []} onSelect={setPreviewResourceId} />}
+            {showDiscovery && index === carouselSlots[1] && <RecommendedResources key={`resources-${suggestionsVersion}`} onSelect={setPreviewResourceId} />}
+            {showDiscovery && index === carouselSlots[2] && <FeedResourceCarousel type="Podcast" title="Podcasts" resources={feedResources.data ?? []} onSelect={setPreviewResourceId} />}
             {showDiscovery && index === carouselSlots[3] && <PeopleYouMayKnow key={`people-${suggestionsVersion}`} />}
             {showDiscovery && index === ministryCarouselSlot && <MinistriesYouMayKnow key={`ministries-${suggestionsVersion}`} />}
-            {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} />}
+            {showDiscovery && index === carouselSlots[4] && <FeedResourceCarousel type="Book" title="Books" resources={feedResources.data ?? []} onSelect={setPreviewResourceId} />}
             {showDiscovery && index === 4 && <GivingBanner />}
             {showDiscovery && index === 8 && <AboutBanner />}
             {showDiscovery && index === 12 && <BlogBanner />}
             {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} imagePriority={entry.id === firstImagePostId} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
-            {entry?.kind === 'resource' && <ResourceFeedCard resource={entry.resource} />}
+            {entry?.kind === 'resource' && <ResourceFeedCard resource={entry.resource} onSelect={setPreviewResourceId} />}
             {entry?.kind === 'event' && (
               <div style={{ marginBottom: 'var(--feed-item-gap)', borderBottom: 'var(--feed-item-divider)' }}>
                 <EventCard event={entry.event} onChanged={loadEvents} onEdit={setEditingEvent} />

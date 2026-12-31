@@ -3,14 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../api-client/server'
 import { useAuth } from '../providers/AuthProvider'
 import { useUIStore } from '../store/ui'
-import { openExternal } from '../lib/openExternal'
 import { extractYouTubeId } from '../lib/youtube'
 import { selectResourceSuggestions, resourcePlaceholder } from '../lib/resourceSuggestions'
 import type { Resource } from './ResourcesView'
 import './PeopleYouMayKnow.css'
 import './RecommendedResources.css'
 
-export default function RecommendedResources() {
+export default function RecommendedResources({ onSelect }: { onSelect: (resourceId: string) => void }) {
   const { currentUser } = useAuth()
   const setActiveView = useUIStore(s => s.setActiveView)
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
@@ -39,9 +38,9 @@ export default function RecommendedResources() {
               <div className="resource-suggestion-title" title={resource.title}>{resource.title}</div>
               <div className="resource-suggestion-author" title={resource.author}>{resource.author || '\u00a0'}</div>
               <button type="button" className="people-suggestion-profile"
-                aria-label={`${resource.url ? 'More Info' : 'View Library'}: ${resource.title}`}
-                onClick={() => resource.url ? openExternal(resource.url) : setActiveView('resources')}>
-                {resource.url ? 'More Info ↗' : 'View Library'}
+                aria-label={`Preview: ${resource.title}`}
+                onClick={() => onSelect(resource.id)}>
+                View details
               </button>
             </div>
           </li>

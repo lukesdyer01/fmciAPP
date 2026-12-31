@@ -98,9 +98,40 @@ app.use(`${BASE}/*`, async (c, next) => {
 
 const SUPABASE_URL = () => Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY  = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const IMPERSONATION_PREFIX = "fmci_act_as_";
+
+async function getAuthUserById(userId: string) {
+  const res = await fetch(`${SUPABASE_URL()}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    headers: { Authorization: `Bearer ${SERVICE_KEY()}`, apikey: SERVICE_KEY() },
+  });
+  if (!res.ok) return null;
+  const body = await res.json();
+  return body.user ?? body;
+}
+
+async function getImpersonatedUser(token: string) {
+  const session = await kv.get(`admin_impersonation:${token}`);
+  if (!session || session.revokedAt || Date.parse(session.expiresAt) <= Date.now()) return null;
+  const [superAdmin, target, orgs] = await Promise.all([
+    getAuthUserById(session.superAdminUserId),
+    getAuthUserById(session.targetUserId),
+    kv.get("orgs"),
+  ]);
+  if (!superAdmin || callerRole(superAdmin) !== "superadmin" || !target) return null;
+  const org = (orgs ?? SEED_ORGS).find((item: any) => item.id === session.organizationId);
+  const targetRole = org ? orgRole(org, target.id) : undefined;
+  if (targetRole !== "admin" && targetRole !== "owner") return null;
+  if (target.is_anonymous || !target.confirmed_at || target.user_metadata?.status === "suspended") return null;
+  if (target.banned_until && Date.parse(target.banned_until) > Date.now()) return null;
+  // The acting session is limited to the selected ministry role even if the
+  // target also has platform-wide admin privileges.
+  return { ...target, app_metadata: { ...(target.app_metadata ?? {}), role: "member" } };
+}
 
 async function getCallerUser(authHeader: string | undefined) {
   if (!authHeader) return null;
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (token.startsWith(IMPERSONATION_PREFIX)) return await getImpersonatedUser(token);
   const res = await fetch(`${SUPABASE_URL()}/auth/v1/user`, {
     headers: { Authorization: authHeader, apikey: SERVICE_KEY() },
   });
@@ -1049,6 +1080,68 @@ async function serializeOrg(o: any, callerId: string, users?: any[]) {
 function orgRole(org: any, userId: string): string | undefined {
   return (Array.isArray(org.members) ? org.members : []).find((m: any) => m.userId === userId)?.role;
 }
+
+app.post(`${BASE}/admin/impersonation/start`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!caller || callerRole(caller) !== "superadmin") return c.json({ error: "Only super admins can impersonate ministry admins" }, 403);
+  const body = await c.req.json().catch(() => ({}));
+  const organizationId = typeof body.organizationId === "string" ? body.organizationId : "";
+  const targetUserId = typeof body.targetUserId === "string" ? body.targetUserId : "";
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (!organizationId || !targetUserId) return c.json({ error: "Choose a ministry admin to impersonate" }, 400);
+  if (reason.length < 10 || reason.length > 500) return c.json({ error: "Enter an audit reason between 10 and 500 characters" }, 400);
+  const orgs = await kv.get("orgs") ?? SEED_ORGS;
+  const org = orgs.find((item: any) => item.id === organizationId);
+  if (!org) return c.json({ error: "Ministry not found" }, 404);
+  const targetRole = orgRole(org, targetUserId);
+  if (targetRole !== "admin" && targetRole !== "owner") return c.json({ error: "Only a ministry admin or owner can be impersonated" }, 400);
+  if (targetUserId === caller.id) return c.json({ error: "You are already signed in as yourself" }, 400);
+  const target = await getAuthUserById(targetUserId);
+  if (!target || target.is_anonymous || !target.confirmed_at || target.user_metadata?.status === "suspended" || (target.banned_until && Date.parse(target.banned_until) > Date.now())) {
+    return c.json({ error: "This account is unavailable for impersonation" }, 400);
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = IMPERSONATION_PREFIX + Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const startedAt = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
+  await kv.set(`admin_impersonation:${token}`, {
+    superAdminUserId: caller.id,
+    targetUserId,
+    organizationId,
+    organizationName: org.name,
+    organizationRole: targetRole,
+    reason,
+    startedAt,
+    expiresAt,
+    revokedAt: null,
+  });
+  return c.json({
+    token,
+    superAdminUserId: caller.id,
+    organizationId,
+    organizationName: org.name,
+    organizationRole: targetRole,
+    reason,
+    startedAt,
+    expiresAt,
+    targetUser: {
+      id: target.id,
+      email: target.email ?? "",
+      created_at: target.created_at ?? "",
+      user_metadata: target.user_metadata ?? {},
+      app_metadata: { ...(target.app_metadata ?? {}), role: "member" },
+    },
+  }, 201);
+});
+
+app.post(`${BASE}/admin/impersonation/end`, async (c) => {
+  const token = (c.req.header("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token.startsWith(IMPERSONATION_PREFIX)) return c.json({ error: "No active impersonation session" }, 400);
+  const session = await kv.get(`admin_impersonation:${token}`);
+  if (!session) return c.json({ error: "Impersonation session not found" }, 404);
+  if (!session.revokedAt) await kv.set(`admin_impersonation:${token}`, { ...session, revokedAt: new Date().toISOString() });
+  return c.json({ ok: true });
+});
 
 app.put(`${BASE}/admin/orgs/:id/owner`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));
@@ -2577,6 +2670,23 @@ async function purgeUserContent(userId: string): Promise<void> {
   const tokensAll = await kv.get("native_push_tokens") ?? {};
   if (tokensAll[userId]) { delete tokensAll[userId]; await kv.set("native_push_tokens", tokensAll); }
 }
+
+app.patch(`${BASE}/me/profile`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!caller) return c.json({ error: "Must be signed in" }, 401);
+  const body = await c.req.json().catch(() => ({}));
+  const allowed = [
+    "full_name", "avatar_url", "bio", "title", "church", "location", "city", "state", "country",
+    "website", "phone", "requestedMinistryRoles", "analytics_opt_out", "additionalRoles",
+    "communicationPrefs", "memberSince", "primaryMinistryId", "welcomeChecklist",
+    "welcomeDirectoryVisited", "welcomeGuideDismissed", "welcomeGuideEligible",
+  ];
+  const meta = { ...(caller.user_metadata ?? {}) };
+  for (const key of allowed) if (body[key] !== undefined) meta[key] = body[key];
+  const res = await updateUserMeta(caller.id, meta);
+  if (!res.ok) return c.json({ error: "Failed to update profile" }, 500);
+  return c.json({ user_metadata: meta });
+});
 
 app.delete(`${BASE}/me`, async (c) => {
   const caller = await getCallerUser(c.req.header("Authorization"));

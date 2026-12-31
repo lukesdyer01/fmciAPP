@@ -633,6 +633,7 @@ function OrgCard({ org, currentUserId, isMember, onManage, onEdit, onView }: {
 
 // ── Main View ─────────────────────────────────────────────────────────────────
 export default function OrgView() {
+  const { currentUser } = useAuth()
   const setActiveView = useUIStore(s => s.setActiveView)
   const viewingOrgId = useUIStore(s => s.viewingOrgId)
   const viewOrg = useUIStore(s => s.viewOrg)
@@ -645,17 +646,13 @@ export default function OrgView() {
   const [showCreate, setShowCreate] = useState(false)
   const [managingOrg, setManagingOrg] = useState<MyOrg | null>(null)
   const [editingOrg, setEditingOrg] = useState<MyOrg | null>(null)
-  const [currentUserId, setCurrentUserId] = useState<string>('')
+  const currentUserId = currentUser?.id ?? ''
   const [requestJoinBusyId, setRequestJoinBusyId] = useState<string | null>(null)
 
   async function load() {
     try {
-      const [fetchedOrgs, { data: { user } }] = await Promise.all([
-        api<MyOrg[]>('/orgs/my'),
-        supabase.auth.getUser(),
-      ])
+      const fetchedOrgs = await api<MyOrg[]>('/orgs/my')
       setOrgs(fetchedOrgs)
-      setCurrentUserId(user?.id ?? '')
     } catch {
       setOrgs([])
     } finally {

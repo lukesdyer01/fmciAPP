@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { clearImpersonationSession, useImpersonationSession } from '../lib/impersonation'
 
 export type PlatformRole = 'superadmin' | 'admin' | 'member'
 
@@ -34,8 +35,15 @@ interface Props {
 export function SupabaseRoleProvider({ children, initialSession }: Props) {
   const [session, setSession] = useState<Session>(initialSession)
   const [role, setRole] = useState<PlatformRole>(() => extractRole(initialSession))
+  const storedImpersonation = useImpersonationSession()
+  const impersonation = storedImpersonation?.superAdminUserId === session.user.id ? storedImpersonation : null
+
+  useEffect(() => {
+    if (storedImpersonation && storedImpersonation.superAdminUserId !== session.user.id) clearImpersonationSession()
+  }, [storedImpersonation, session.user.id])
 
   async function refreshRole() {
+    if (impersonation) return
     const { data } = await supabase.auth.refreshSession()
     if (data.session) {
       setSession(data.session)
@@ -46,14 +54,20 @@ export function SupabaseRoleProvider({ children, initialSession }: Props) {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
       console.log('[SupabaseRoleProvider] auth event:', event, 'session:', newSession ? 'valid' : 'null')
+      if (event === 'SIGNED_OUT') clearImpersonationSession()
       if (newSession) setSession(newSession)
       setRole(extractRole(newSession))
     })
     return () => subscription.unsubscribe()
   }, [])
 
+  const impersonatedRole = impersonation?.targetUser.app_metadata?.role
+  const effectiveRole: PlatformRole = impersonation
+    ? impersonatedRole === 'admin' || impersonatedRole === 'superadmin' ? impersonatedRole : 'member'
+    : role
+  const effectiveUserId = impersonation?.targetUser.id ?? session.user.id
   return (
-    <SupabaseRoleContext.Provider value={{ session, role, userId: session.user.id, refreshRole }}>
+    <SupabaseRoleContext.Provider value={{ session, role: effectiveRole, userId: effectiveUserId, refreshRole }}>
       {children}
     </SupabaseRoleContext.Provider>
   )

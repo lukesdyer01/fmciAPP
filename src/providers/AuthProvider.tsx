@@ -2,6 +2,7 @@ import { formatPhoneNumber } from '../lib/phone'
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import type { User, UserMembership, OrgRole } from '../core/types/user'
 import { useSupabaseRole } from '../contexts/SupabaseRoleContext'
+import { useImpersonationSession } from '../lib/impersonation'
 
 interface AuthContextValue {
   currentUser: User | null
@@ -16,8 +17,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-function buildUserFromSession(session: ReturnType<typeof useSupabaseRole>['session'], role: ReturnType<typeof useSupabaseRole>['role']): User {
-  const su = session.user
+function buildUserFromIdentity(su: { id: string; email?: string; created_at?: string; user_metadata?: Record<string, any> }, role: ReturnType<typeof useSupabaseRole>['role']): User {
   const meta = su.user_metadata ?? {}
   return {
     id: su.id,
@@ -67,16 +67,24 @@ const MOCK_MEMBERSHIPS: UserMembership[] = [
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { session, role } = useSupabaseRole()
+  const storedImpersonation = useImpersonationSession()
+  const impersonation = storedImpersonation?.superAdminUserId === session.user.id ? storedImpersonation : null
   const [activeOrgId, setActiveOrgId] = useState<string | null>('org_fmci')
-  const [currentUser, setCurrentUser] = useState<User>(() => buildUserFromSession(session, role))
+  const getEffectiveUser = () => buildUserFromIdentity(impersonation?.targetUser ?? session.user, role)
+  const [currentUser, setCurrentUser] = useState<User>(getEffectiveUser)
 
   // Re-sync when the session refreshes (e.g. after a token refresh or role change)
   useEffect(() => {
-    setCurrentUser(buildUserFromSession(session, role))
-  }, [session.user, role])
+    if (impersonation) setActiveOrgId(impersonation.organizationId)
+    setCurrentUser(getEffectiveUser())
+  }, [session.user, role, impersonation])
 
-  const memberships = MOCK_MEMBERSHIPS.map(m => ({ ...m, userId: session.user.id, orgRole: (role === 'admin' || role === 'superadmin' ? 'admin' : 'member') as OrgRole }))
-  const currentMembership = memberships.find(m => m.organizationId === activeOrgId) ?? null
+  const memberships = MOCK_MEMBERSHIPS.map(m => ({ ...m, userId: currentUser.id, orgRole: (role === 'admin' || role === 'superadmin' ? 'admin' : 'member') as OrgRole }))
+  const currentMembership = impersonation
+    ? activeOrgId === impersonation.organizationId
+      ? { ...MOCK_MEMBERSHIPS[0], userId: currentUser.id, organizationId: impersonation.organizationId, orgRole: impersonation.organizationRole }
+      : null
+    : memberships.find(m => m.organizationId === activeOrgId) ?? null
 
   const value: AuthContextValue = {
     currentUser,

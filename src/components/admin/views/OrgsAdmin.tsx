@@ -1,9 +1,12 @@
 import MemberLocationFields from '../../MemberLocationFields'
 import { readMemberLocation, formatMemberLocation } from '../../../lib/memberLocation'
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../api-client/server'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../providers/AuthProvider'
+import { setImpersonationSession, type ImpersonationSession } from '../../../lib/impersonation'
+import { useUIStore } from '../../../store/ui'
 
 interface OrgMember {
   userId: string
@@ -79,6 +82,7 @@ function labelStyle(): React.CSSProperties {
 interface EditPanelProps { org: Org; allOrgs: Org[]; onSave: (updated: Org) => void; onMembersUpdated: (updated: Org) => void; onClose: () => void }
 
 function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPanelProps) {
+  const queryClient = useQueryClient()
   const { currentUser } = useAuth()
   const [draft, setDraft] = useState<Org>(() => ({ ...org, ...readMemberLocation(org), location: formatMemberLocation(readMemberLocation(org)) }))
   const [saved, setSaved] = useState(false)
@@ -91,6 +95,10 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [leaderUpdatingId, setLeaderUpdatingId] = useState<string | null>(null)
   const [memberMsg, setMemberMsg] = useState('')
+  const [actAsTarget, setActAsTarget] = useState<OrgMember | null>(null)
+  const [actAsReason, setActAsReason] = useState('')
+  const [actAsError, setActAsError] = useState('')
+  const [startingActAs, setStartingActAs] = useState(false)
   const [uploadingImg, setUploadingImg] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const isSuperAdmin = currentUser?.platformRole === 'superadmin'
@@ -99,6 +107,30 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
   function toggleFeature(f: string) { setDraft(d => ({ ...d, features: d.features.includes(f) ? d.features.filter(x => x !== f) : [...d.features, f] })) }
 
   function handleSave() { onSave(draft); setSaved(true); setTimeout(() => setSaved(false), 2000) }
+
+  async function startImpersonation() {
+    if (!actAsTarget || actAsReason.trim().length < 10) {
+      setActAsError('Enter a reason of at least 10 characters for the audit log.')
+      return
+    }
+    setStartingActAs(true)
+    setActAsError('')
+    try {
+      const session = await api<ImpersonationSession>('/admin/impersonation/start', {
+        method: 'POST',
+        body: JSON.stringify({ organizationId: org.id, targetUserId: actAsTarget.userId, reason: actAsReason.trim() }),
+      })
+      queryClient.clear()
+      setImpersonationSession(session)
+      const ui = useUIStore.getState()
+      ui.setAdminMode(false)
+      ui.setActiveView('orgs')
+      ui.viewOrg(org.id)
+    } catch (error) {
+      setActAsError(error instanceof Error ? error.message : 'Unable to start impersonation.')
+      setStartingActAs(false)
+    }
+  }
 
   async function handleImageFile(file: File) {
     if (!currentUser) return
@@ -351,6 +383,11 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
                           {transferringId === m.userId ? 'Transferring…' : 'Make owner'}
                         </button>
                       )}
+                      {isSuperAdmin && (m.role === 'admin' || m.role === 'owner') && (
+                        <button type="button" onClick={() => { setActAsTarget(m); setActAsReason(''); setActAsError('') }} className="rounded-lg border border-red-300/40 px-2 py-1 text-xs font-semibold text-red-200 hover:bg-red-950/30">
+                          Act as
+                        </button>
+                      )}
                       {isSuperAdmin && m.role !== 'owner' && m.role !== 'admin' && (
                         <button
                           onClick={() => void setMinistryLeader(m)}
@@ -415,6 +452,21 @@ function EditPanel({ org, allOrgs, onSave, onMembersUpdated, onClose }: EditPane
         <div style={{ padding: '16px 24px', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', gap: '10px', position: 'sticky', bottom: 0, backgroundColor: '#0d1117' }}>
           <button onClick={onClose} style={{ flex: 1, padding: '10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'transparent', color: 'rgba(255,255,255,0.5)', fontSize: '13px', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>Discard</button>
           <button onClick={handleSave} style={{ flex: 2, padding: '10px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg, var(--color-gold), var(--color-gold-light, #d4a017))', color: '#fff', fontSize: '13px', fontWeight: 800, fontFamily: 'var(--font-sans)', transition: 'background 0.3s' }}>{saved ? '✓ Saved' : 'Save Changes'}</button>
+        </div>
+      )}
+      {actAsTarget && (
+        <div role="presentation" onClick={event => { if (event.target === event.currentTarget && !startingActAs) setActAsTarget(null) }} style={{ position: 'fixed', inset: 0, zIndex: 800, display: 'grid', placeItems: 'center', padding: '18px', background: 'rgba(0,0,0,.72)' }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="act-as-title" style={{ width: '100%', maxWidth: '460px', padding: '22px', borderRadius: '14px', border: '1px solid rgba(255,255,255,.12)', background: '#111820', boxShadow: '0 24px 72px rgba(0,0,0,.6)' }}>
+            <h2 id="act-as-title" style={{ margin: '0 0 8px', color: '#fff', fontSize: '17px' }}>Act as {actAsTarget.name || actAsTarget.email}</h2>
+            <p style={{ margin: '0 0 14px', color: 'rgba(255,255,255,.65)', fontSize: '13px', lineHeight: 1.55 }}>You will be able to use ministry features, send messages, and make changes as this {actAsTarget.role}. The session ends after 30 minutes or when you stop it. This action is recorded.</p>
+            <label style={labelStyle()}>Reason for impersonation *</label>
+            <textarea autoFocus value={actAsReason} onChange={event => setActAsReason(event.target.value)} maxLength={500} rows={3} placeholder="Describe the support or troubleshooting task…" style={{ ...inputStyle(true), width: '100%', boxSizing: 'border-box', padding: '10px', color: '#e6edf3', background: '#0d1117', border: '1px solid rgba(255,255,255,.14)', borderRadius: '8px' }} />
+            {actAsError && <p role="alert" style={{ margin: '8px 0 0', color: '#fca5a5', fontSize: '12px' }}>{actAsError}</p>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
+              <button type="button" disabled={startingActAs} onClick={() => setActAsTarget(null)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,.15)', background: 'transparent', color: '#e6edf3', cursor: 'pointer' }}>Cancel</button>
+              <button type="button" disabled={startingActAs || actAsReason.trim().length < 10} onClick={() => void startImpersonation()} style={{ padding: '8px 14px', borderRadius: '8px', border: 0, background: '#991b1b', color: '#fff', fontWeight: 750, cursor: startingActAs || actAsReason.trim().length < 10 ? 'default' : 'pointer', opacity: startingActAs || actAsReason.trim().length < 10 ? .6 : 1 }}>{startingActAs ? 'Starting…' : 'Start impersonating'}</button>
+            </div>
+          </section>
         </div>
       )}
     </div>

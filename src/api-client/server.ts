@@ -1,6 +1,7 @@
 import { requestSignal } from '../lib/friction'
 import { supabase } from '../lib/supabase'
 import { publicAnonKey } from '../../utils/supabase/info'
+import { clearImpersonationSession, getImpersonationSession } from '../lib/impersonation'
 
 const BASE = 'https://jbtlmdrmysrgvdpbveyu.supabase.co/functions/v1/dynamic-endpoint'
 
@@ -40,10 +41,18 @@ async function perform<T>(path:string, options:RequestInit, classify:(outcome:st
     return fetch(`${BASE}${path}`, { ...options, cache: 'no-store', headers })
   }
 
-  let res = await request(data.session?.access_token ?? publicAnonKey)
+  const impersonation = getImpersonationSession()
+  if (impersonation && data.session && impersonation.superAdminUserId !== data.session.user.id) clearImpersonationSession()
+  const actAsToken = impersonation?.superAdminUserId === data.session?.user.id ? impersonation.token : undefined
+  let res = await request(actAsToken ?? data.session?.access_token ?? publicAnonKey)
+  if (res.status === 401 && actAsToken) {
+    clearImpersonationSession()
+    classify('denied')
+    throw new Error('The impersonation session expired. You are back in your super admin account.')
+  }
   // Authentication middleware rejects the request before mutations run, so a
   // single retry with a refreshed session does not duplicate a successful write.
-  if (res.status === 401 && data.session) {
+  if (res.status === 401 && data.session && !actAsToken) {
     const refreshed = await recoverSession()
     if (refreshed.error || !refreshed.data.session) {
       await supabase.auth.signOut({ scope: 'local' })

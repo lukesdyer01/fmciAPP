@@ -2,7 +2,7 @@ import { page, signal } from './lib/friction'
 import { lazy, Suspense } from 'react'
 const EditProfileModal = lazy(() => import('./components/EditProfileModal'))
 import { readMessageNotificationUrl, readGroupNotificationUrl } from './lib/messageNotification'
-import { useEffect, useRef, Component, type ReactNode } from 'react'
+import { useEffect, useRef, useState, Component, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './api-client/queryClient'
 import { AuthProvider } from './providers/AuthProvider'
@@ -11,6 +11,7 @@ import { useUIStore } from './store/ui'
 import { useSupabaseRole } from './contexts/SupabaseRoleContext'
 import { useAuth } from './providers/AuthProvider'
 import { api } from './api-client/server'
+import { clearImpersonationSession, useImpersonationSession } from './lib/impersonation'
 import { useHeartbeat } from './api-client/presence'
 import { trackSessionStart, trackPageView } from './lib/analytics'
 import Topbar from './components/Topbar'
@@ -72,6 +73,7 @@ function AppShell() {
   const scrollPositions = useUIStore(s => s.scrollPositions)
   const { role } = useSupabaseRole()
   const { currentUser } = useAuth()
+  const impersonation = useImpersonationSession()
 
   // Scroll preservation: opening a detail view (profile, ministry, event,
   // article, series) saves the list's position; closing it restores the
@@ -200,6 +202,7 @@ function AppShell() {
 
   return (
     <div className={role === 'superadmin' ? 'has-active-users-bar' : undefined} style={{ fontFamily: 'var(--font-sans)', backgroundColor: 'var(--color-surface)', minHeight: '100vh' }}>
+      {impersonation && <ImpersonationBanner />}
       <Topbar />
       {role === 'superadmin' && <ActiveUsersBar />}
       <div className="app-grid">
@@ -219,6 +222,48 @@ function AppShell() {
       <BottomTabBar />
       <InstallPrompt />
       <PushPrompt />
+    </div>
+  )
+}
+
+function ImpersonationBanner() {
+  const impersonation = useImpersonationSession()
+  const setAdminMode = useUIStore(s => s.setAdminMode)
+  const [ending, setEnding] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!impersonation) return
+    const remaining = Date.parse(impersonation.expiresAt) - Date.now()
+    const timer = window.setTimeout(() => {
+      queryClient.clear()
+      clearImpersonationSession()
+      setAdminMode(true)
+    }, Math.max(0, remaining))
+    return () => window.clearTimeout(timer)
+  }, [impersonation, setAdminMode])
+  if (!impersonation) return null
+
+  async function endSession() {
+    setEnding(true)
+    setError('')
+    try {
+      await api('/admin/impersonation/end', { method: 'POST' })
+      queryClient.clear()
+      clearImpersonationSession()
+      setAdminMode(true)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to end impersonation.')
+    } finally {
+      setEnding(false)
+    }
+  }
+
+  const targetName = impersonation.targetUser.user_metadata?.full_name ?? impersonation.targetUser.user_metadata?.name ?? impersonation.targetUser.email ?? 'ministry admin'
+  return (
+    <div role="status" style={{ position: 'relative', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '8px 14px', padding: '9px 16px', background: '#7f1d1d', color: '#fff', fontSize: '12px', fontWeight: 650 }}>
+      <span>Acting as {targetName} · {impersonation.organizationName} ({impersonation.organizationRole})</span>
+      <button type="button" onClick={endSession} disabled={ending} style={{ border: '1px solid rgba(255,255,255,.65)', borderRadius: '7px', padding: '5px 10px', color: '#fff', background: 'rgba(0,0,0,.12)', font: 'inherit', cursor: ending ? 'default' : 'pointer' }}>{ending ? 'Ending…' : 'Stop impersonating'}</button>
+      {error && <span role="alert">{error}</span>}
     </div>
   )
 }

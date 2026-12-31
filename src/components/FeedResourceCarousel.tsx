@@ -1,9 +1,7 @@
 import { extractYouTubeId } from '../lib/youtube'
-import { useUIStore } from '../store/ui'
 import type { Resource } from './ResourcesView'
 
-export default function FeedResourceCarousel({ type, title, resources: allResources }: { type: 'Book' | 'Video' | 'Podcast'; title: string; resources: Resource[] }) {
-  const viewResource = useUIStore(s => s.viewResource)
+export default function FeedResourceCarousel({ type, title, resources: allResources, onSelect }: { type: 'Book' | 'Video' | 'Podcast'; title: string; resources: Resource[]; onSelect: (resourceId: string) => void }) {
   const resources = allResources.filter(resource => resource.type === type && resource.showInMainFeed !== false)
   if (!resources.length) return null
 
@@ -15,7 +13,7 @@ export default function FeedResourceCarousel({ type, title, resources: allResour
           const videoId = type === 'Video' ? extractYouTubeId(resource.url ?? '') : null
           const image = resource.img || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '')
           return (
-            <button key={resource.id} type="button" onClick={() => viewResource(resource.id)} aria-label={`View ${resource.title}`} style={{ width: '172px', flex: '0 0 172px', overflow: 'hidden', textAlign: 'left', padding: 0, border: '1px solid var(--color-border)', borderRadius: '10px', backgroundColor: 'var(--color-surface)', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
+            <button key={resource.id} type="button" onClick={() => onSelect(resource.id)} aria-label={`Preview ${resource.title}`} style={{ width: '172px', flex: '0 0 172px', overflow: 'hidden', textAlign: 'left', padding: 0, border: '1px solid var(--color-border)', borderRadius: '10px', backgroundColor: 'var(--color-surface)', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
               <div style={{ position: 'relative', height: '100px', background: 'linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-mid) 100%)', display: 'grid', placeItems: 'center', color: '#fff', fontSize: '28px' }}>
                 {image ? <img src={image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : type === 'Book' ? '📖' : type === 'Podcast' ? '🎙️' : '▶'}
                 {videoId && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,0.2)', color: '#fff', fontSize: '28px', textShadow: '0 1px 4px #000' }}>▶</span>}

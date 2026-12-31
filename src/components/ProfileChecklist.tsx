@@ -4,7 +4,6 @@ import { api } from '../api-client/server'
 import { useFeedPosts } from '../api-client/posts'
 import { useAuth } from '../providers/AuthProvider'
 import { useUIStore } from '../store/ui'
-import { supabase } from '../lib/supabase'
 
 interface MyOrgSummary {
   id: string
@@ -41,8 +40,8 @@ export default function ProfileChecklist({ mobileWelcome = false }: { mobileWelc
   ]
   const completeMobileItem = async (key: string) => {
     const welcomeChecklist = { ...(currentUser.welcomeChecklist ?? {}), [key]: true }
-    const { error } = await supabase.auth.updateUser({ data: { welcomeChecklist } })
-    if (!error) updateCurrentUser({ welcomeChecklist })
+    await api('/me/profile', { method: 'PATCH', body: JSON.stringify({ welcomeChecklist }) })
+    updateCurrentUser({ welcomeChecklist })
   }
   const hasPosted = (posts ?? []).some(p => p.authorId === currentUser.id)
   const hasMinistry = orgs.some(o => o.members.some(m => m.userId === currentUser.id))
@@ -61,7 +60,7 @@ export default function ProfileChecklist({ mobileWelcome = false }: { mobileWelc
     { done: !!currentUser.bio?.trim(), label: 'Write a short bio', action: () => setEditProfileOpen(true) },
     { done: !!(currentUser.title && currentUser.church && currentUser.location), label: 'Add your title, church & location', action: () => setEditProfileOpen(true) },
     { done: !!currentUser.welcomeDirectoryVisited, label: 'Find someone in the directory', action: () => {
-      void supabase.auth.updateUser({ data: { welcomeDirectoryVisited: true } }).then(({ error }) => { if (!error) updateCurrentUser({ welcomeDirectoryVisited: true }) })
+      void api('/me/profile', { method: 'PATCH', body: JSON.stringify({ welcomeDirectoryVisited: true }) }).then(() => updateCurrentUser({ welcomeDirectoryVisited: true }))
       setActiveView('directory')
     } },
     { done: !!conversations?.some(c => c.lastMessage), label: 'Start a conversation', action: () => useUIStore.getState().setMessagesOpen(true) },
@@ -79,13 +78,7 @@ export default function ProfileChecklist({ mobileWelcome = false }: { mobileWelc
     setDismissing(true)
     setDismissError('')
     try {
-      const { data, error: getUserError } = await supabase.auth.getUser()
-      if (getUserError) throw getUserError
-      if (!data.user) throw new Error('Sign in again to save this preference.')
-      const { error } = await supabase.auth.updateUser({
-        data: { ...data.user.user_metadata, welcomeGuideDismissed: true },
-      })
-      if (error) throw error
+      await api('/me/profile', { method: 'PATCH', body: JSON.stringify({ welcomeGuideDismissed: true }) })
       updateCurrentUser({ welcomeGuideDismissed: true })
     } catch (error: any) {
       setDismissError(error.message ?? 'Could not save your preference. Please try again.')
