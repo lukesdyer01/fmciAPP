@@ -1,8 +1,9 @@
 import { extractYouTubeId } from '../lib/youtube'
+import { selectFeedCarouselResources } from '../lib/resourceSuggestions'
 import type { Resource } from './ResourcesView'
 
 export default function FeedResourceCarousel({ type, title, resources: allResources, onSelect }: { type: 'Book' | 'Video' | 'Podcast'; title: string; resources: Resource[]; onSelect: (resourceId: string) => void }) {
-  const resources = allResources.filter(resource => resource.type === type && resource.showInMainFeed !== false)
+  const resources = selectFeedCarouselResources(allResources, type)
   if (!resources.length) return null
 
   return (

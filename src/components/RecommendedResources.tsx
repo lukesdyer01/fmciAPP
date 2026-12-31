@@ -4,7 +4,7 @@ import { api } from '../api-client/server'
 import { useAuth } from '../providers/AuthProvider'
 import { useUIStore } from '../store/ui'
 import { extractYouTubeId } from '../lib/youtube'
-import { selectResourceSuggestions, resourcePlaceholder } from '../lib/resourceSuggestions'
+import { selectRecommendedBooks, resourcePlaceholder } from '../lib/resourceSuggestions'
 import type { Resource } from './ResourcesView'
 import './PeopleYouMayKnow.css'
 import './RecommendedResources.css'
@@ -18,13 +18,13 @@ export default function RecommendedResources({ onSelect }: { onSelect: (resource
     queryFn: () => api<Resource[]>('/resources'),
     enabled: Boolean(currentUser),
   })
-  const resources = selectResourceSuggestions(data ?? [], dismissed)
+  const resources = selectRecommendedBooks(data ?? [], dismissed)
   if (!resources.length) return null
 
   return (
-    <section className="people-suggestions recommended-resources" aria-labelledby="recommended-resources-title">
+    <section className="people-suggestions recommended-resources" aria-labelledby="recommended-books-title">
       <header className="people-suggestions-header">
-        <h2 id="recommended-resources-title">Recommended Resources</h2>
+        <h2 id="recommended-books-title">Recommended Books</h2>
         <button type="button" onClick={() => setActiveView('resources')}>See all</button>
       </header>
       <ul className="people-suggestions-track" aria-label="Recommended resources" tabIndex={0}>
