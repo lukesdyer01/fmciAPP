@@ -43,7 +43,9 @@ async function perform<T>(path:string, options:RequestInit, classify:(outcome:st
 
   const impersonation = getImpersonationSession()
   if (impersonation && data.session && impersonation.superAdminUserId !== data.session.user.id) clearImpersonationSession()
-  const actAsToken = impersonation?.superAdminUserId === data.session?.user.id ? impersonation.token : undefined
+  const actAsToken = impersonation && impersonation.superAdminUserId === data.session?.user.id
+    ? impersonation.token
+    : undefined
   let res = await request(actAsToken ?? data.session?.access_token ?? publicAnonKey)
   if (res.status === 401 && actAsToken) {
     clearImpersonationSession()

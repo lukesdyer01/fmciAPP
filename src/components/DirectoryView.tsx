@@ -58,7 +58,9 @@ export default function DirectoryView() {
     enabled: !!currentUser,
     staleTime: 120_000,
   })
-  const members = Array.isArray(directory.data) ? directory.data : directory.data?.members ?? []
+  const members: Member[] = Array.isArray(directory.data)
+    ? directory.data as Member[]
+    : directory.data?.members ?? []
   const activeTotal = !Array.isArray(directory.data) && typeof directory.data?.activeTotal === 'number'
     ? directory.data.activeTotal
     : members.length
