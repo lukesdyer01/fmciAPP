@@ -27,14 +27,14 @@ test('recommended carousel contains only books and keeps curated books ahead of 
   assert.deepEqual(selectRecommendedBooks(resources, new Set(['recommended-book'])).map(resource => resource.id), ['book'])
 })
 
-test('podcast carousel includes visible podcasts while respecting main feed visibility', () => {
+test('podcast carousel includes podcasts regardless of individual-post visibility', () => {
   const resources = [
     { id: 'podcast', type: 'Podcast', showInMainFeed: true },
     { id: 'lowercase-podcast', type: 'podcast', showInMainFeed: true },
     { id: 'hidden-podcast', type: 'Podcast', showInMainFeed: false },
     { id: 'book', type: 'Book', showInMainFeed: true },
   ]
-  assert.deepEqual(selectFeedCarouselResources(resources, 'Podcast').map(resource => resource.id), ['podcast', 'lowercase-podcast'])
+  assert.deepEqual(selectFeedCarouselResources(resources, 'Podcast').map(resource => resource.id), ['podcast', 'lowercase-podcast', 'hidden-podcast'])
 })
 
 test('carousels follow third and sixth items or the end of shorter feeds', () => {

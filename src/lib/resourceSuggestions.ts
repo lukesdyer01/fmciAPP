@@ -7,9 +7,9 @@ export function selectRecommendedBooks<T extends { id: string; type: string; rec
   return selectResourceSuggestions(resources.filter(resource => resource.type.trim().toLowerCase() === 'book'), dismissed)
 }
 
-export function selectFeedCarouselResources<T extends { type: string; showInMainFeed?: boolean }>(resources: T[], type: 'Book' | 'Video' | 'Podcast'): T[] {
+export function selectFeedCarouselResources<T extends { type: string }>(resources: T[], type: 'Book' | 'Video' | 'Podcast'): T[] {
   const selectedType = type.toLowerCase()
-  return resources.filter(resource => resource.showInMainFeed !== false && resource.type.trim().toLowerCase() === selectedType)
+  return resources.filter(resource => resource.type.trim().toLowerCase() === selectedType)
 }
 
 export function feedCarouselPosition(itemCount: number, preferredPosition: number) {
