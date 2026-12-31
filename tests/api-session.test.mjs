@@ -6,7 +6,7 @@ import ts from 'typescript'
 async function client(auth, fetcher) {
   let source = await readFile(new URL('../src/api-client/server.ts', import.meta.url), 'utf8')
   source = source.replace(/import .* from .*\n/g, '')
-  source = `const supabase = globalThis.__apiTest.auth; const publicAnonKey = 'anonymous'; const fetch = globalThis.__apiTest.fetcher;\n${source}`
+  source = `const supabase = globalThis.__apiTest.auth; const publicAnonKey = 'anonymous'; const fetch = globalThis.__apiTest.fetcher; const getImpersonationSession = () => null; const clearImpersonationSession = () => {};\n${source}`
   globalThis.__apiTest = { auth: { auth }, fetcher }
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
   return import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}#${Math.random()}`)
