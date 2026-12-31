@@ -10,6 +10,7 @@ import PeopleYouMayKnow from './PeopleYouMayKnow'
 import MinistriesYouMayKnow from './MinistriesYouMayKnow'
 import RecommendedResources from './RecommendedResources'
 import FeedResourceCarousel from './FeedResourceCarousel'
+import ResourceFeedCard, { type FeedResource } from './ResourceFeedCard'
 import GivingBanner from './GivingBanner'
 import AboutBanner from './AboutBanner'
 import BlogBanner from './BlogBanner'
@@ -44,6 +45,7 @@ type FeedEntry =
   | { kind: 'post'; id: string; post: FeedPost }
   | { kind: 'event'; id: string; event: EventItem }
   | { kind: 'blogPost'; id: string; blogPost: BlogPost }
+  | { kind: 'resource'; id: string; resource: FeedResource }
 
 function PostSkeleton() {
   return (
@@ -141,6 +143,7 @@ function MainFeed() {
       cursor: pageParam,
       orgId: filter === 'ministry' ? primaryMinistry?.id : null,
       hashtag: activeHashtag,
+      includeResources: filter === 'network' && !activeHashtag,
     }, signal),
     getNextPageParam: page => page.nextCursor ?? undefined,
     staleTime: 30_000,
@@ -174,7 +177,7 @@ function MainFeed() {
   }, [primaryMinistryId])
 
   const seen = new Set<string>()
-  const merged: FeedEntry[] = (timeline.data?.pages.flatMap(page => page.items) ?? []).filter(item => item.kind !== 'resource').filter(item => {
+  const merged: FeedEntry[] = (timeline.data?.pages.flatMap(page => page.items) ?? []).filter(item => {
     const key = `${item.kind}:${item.id}`
     if (seen.has(key)) return false
     seen.add(key); return true
@@ -182,10 +185,11 @@ function MainFeed() {
     const id = item.id
     if (item.kind === 'post') return { kind: 'post', id, post: adaptPost(item.value, 0) }
     if (item.kind === 'event') return { kind: 'event', id, event: item.value as EventItem }
-    return { kind: 'blogPost', id, blogPost: item.value as BlogPost }
+    if (item.kind === 'blogPost') return { kind: 'blogPost', id, blogPost: item.value as BlogPost }
+    return { kind: 'resource', id, resource: item.value as FeedResource }
   })
   const firstImagePostId = merged.find(item => item.kind === 'post' && item.post.image)?.id
-  const firstPageCount = timeline.data?.pages[0]?.items.filter(item => item.kind !== 'resource').length ?? 0
+  const firstPageCount = timeline.data?.pages[0]?.items.length ?? 0
   const carouselSlots = firstPageCount < 5
     ? [0, 1, 2, 3, 4]
     : [0.15, 0.35, 0.55, 0.75, 0.95].map(position => Math.floor(firstPageCount * position))
@@ -294,6 +298,7 @@ function MainFeed() {
             {showDiscovery && index === 12 && <BlogBanner />}
             {entry?.kind === 'post' && <PostCard post={entry.post as unknown as Post} imagePriority={entry.id === firstImagePostId} />}
             {entry?.kind === 'blogPost' && <BlogPostFeedCard post={entry.blogPost} />}
+            {entry?.kind === 'resource' && <ResourceFeedCard resource={entry.resource} />}
             {entry?.kind === 'event' && (
               <div style={{ marginBottom: 'var(--feed-item-gap)', borderBottom: 'var(--feed-item-divider)' }}>
                 <EventCard event={entry.event} onChanged={loadEvents} onEdit={setEditingEvent} />
