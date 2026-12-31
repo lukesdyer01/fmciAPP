@@ -913,6 +913,39 @@ app.post(`${BASE}/posts/:id/react`, async (c) => {
   return c.json({reactions:updated.reactions,myReaction:updated.myReaction});
 });
 
+app.post(`${BASE}/resources/:id/react`, async (c) => {
+  const caller = await getCallerUser(c.req.header("Authorization"));
+  if (!caller) return c.json({ error: "Sign in to react" }, 401);
+  const { id } = c.req.param();
+  const body = await c.req.json().catch(() => ({}));
+  if (body.reaction !== null && !["amen", "pray", "heart"].includes(body.reaction)) {
+    return c.json({ error: "Invalid reaction" }, 400);
+  }
+  const resources = await kv.get("resources") ?? [];
+  const resource = resources.find((item: any) => String(item.id) === id && item.showInMainFeed !== false);
+  if (!resource) return c.json({ error: "Resource unavailable" }, 404);
+  const reactionId = `resource:${id}`;
+  const table = kvClient().from("network_post_reactions");
+  const { error } = body.reaction === null
+    ? await table.delete().eq("post_id", reactionId).eq("user_id", caller.id)
+    : await table.upsert({ post_id: reactionId, user_id: caller.id, reaction: body.reaction }, { onConflict: "post_id,user_id" });
+  if (error) return c.json({ error: "Unable to save reaction" }, 500);
+  const { data, error: totalsError } = await kvClient().rpc("post_reaction_totals", {
+    p_post_ids: [reactionId],
+    p_user: caller.id,
+  });
+  if (totalsError) return c.json({ error: "Unable to load resource reactions" }, 500);
+  const totals = data?.[0];
+  return c.json({
+    reactions: {
+      amen: Number(totals?.counts?.amen ?? 0),
+      pray: Number(totals?.counts?.pray ?? 0),
+      heart: Number(totals?.counts?.heart ?? 0),
+    },
+    myReaction: totals?.my_reaction ?? null,
+  });
+});
+
 // Notifications are caller-scoped and recheck content visibility on every read.
 app.get(`${BASE}/notifications`, async c => {
  const caller=await getCallerUser(c.req.header('Authorization'));
@@ -3379,11 +3412,21 @@ app.get(`${BASE}/feed`, async c => {
     const caller = await getCallerUser(authorization);
     if (!caller) return c.json({ error: "Sign in to access FMCI Network" }, 401);
     const blocked = new Set(await getBlockedIds(caller.id));
-    for (const resource of resources) {
-      if (resource.showInMainFeed === false || !Number.isFinite(Date.parse(resource.createdAt)) || blocked.has(resource.createdBy)) continue;
+    const visibleResources = resources.filter((resource: any) =>
+      resource.showInMainFeed !== false && Number.isFinite(Date.parse(resource.createdAt)) && !blocked.has(resource.createdBy)
+    );
+    const resourceReactionIds = visibleResources.map((resource: any) => `resource:${resource.id}`);
+    const { data: resourceReactionRows, error: resourceReactionError } = resourceReactionIds.length
+      ? await kvClient().rpc("post_reaction_totals", { p_post_ids: resourceReactionIds, p_user: caller.id })
+      : { data: [], error: null };
+    if (resourceReactionError) return c.json({ error: "Unable to load resource reactions" }, 503);
+    const reactionsByResource = new Map((resourceReactionRows ?? []).map((row: any) => [row.post_id, row]));
+    for (const resource of visibleResources) {
       const { id, title, type, category, img, url, description, submittedByName, createdBy, createdAt } = resource;
+      const reactionRow = reactionsByResource.get(`resource:${id}`) as any;
       entries.push({ kind: "resource", id: String(id), createdAt, pinned: false,
-        value: { id, title, type, category, img, url, description, submittedByName, createdBy } });
+        value: { id, title, type, category, img, url, description, submittedByName, createdBy,
+          reactions: reactionRow?.counts ?? { amen: 0, pray: 0, heart: 0 }, myReaction: reactionRow?.my_reaction ?? null } });
     }
   }
   try { return c.json(paginateFeed(entries, { cursor:c.req.query('cursor'),limit:c.req.query('limit'),orgId:c.req.query('orgId'),hashtag:c.req.query('hashtag') })); }

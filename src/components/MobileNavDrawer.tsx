@@ -85,7 +85,6 @@ export default function MobileNavDrawer() {
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '4px 18px 18px' }}>
-          <h3 style={{ margin: '8px 0 10px', color: 'var(--color-text-1)', fontSize: '18px', fontWeight: 800 }}>Social</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '4px' }}>
             {destinations.map(item => {
               const active = activeView === item.id

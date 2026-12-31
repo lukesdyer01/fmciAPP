@@ -226,6 +226,18 @@ export function useReactToPost() {
   })
 }
 
+export function useReactToResource() {
+  const qc = useQueryClient()
+  return useMutation({
+    retry: 0,
+    mutationFn: ({ resourceId, reaction }: { resourceId: string; reaction: 'amen' | 'pray' | 'heart' | null }) =>
+      api<{ reactions: FeedPost['reactions']; myReaction: FeedPost['myReaction'] }>(`/resources/${resourceId}/react`, {
+        method: 'POST', body: JSON.stringify({ reaction }),
+      }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['timeline'] }) },
+  })
+}
+
 export function useReactToComment() {
   const qc = useQueryClient()
   return useMutation({
