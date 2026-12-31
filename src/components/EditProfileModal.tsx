@@ -354,7 +354,7 @@ export default function EditProfileModal() {
                   backgroundColor: 'var(--color-surface)', outline: 'none',
                 }}
               >
-                <option value="">Not set</option>
+                <option value="">Not a member</option>
                 {MEMBER_SINCE_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>

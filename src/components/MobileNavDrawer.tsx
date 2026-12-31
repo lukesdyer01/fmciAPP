@@ -1,14 +1,11 @@
 import { useNetworkSettings } from '../api-client/features'
-// Facebook-inspired mobile menu panel with searchable destinations and account actions.
+// Mobile menu panel with destination links and account actions.
 
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { prefetchNetworkFeed } from '../api-client/timeline'
 import { NAV } from './LeftSidebar'
 import { useUIStore } from '../store/ui'
-import { useColorScheme } from '../providers/ThemeProvider'
-import { useSupabaseRole } from '../contexts/SupabaseRoleContext'
-import { supabase } from '../lib/supabase'
 
 const DESCRIPTIONS: Record<string, string> = {
   feed: 'See updates from people and ministries in your network.',
@@ -35,12 +32,7 @@ export default function MobileNavDrawer() {
   const activeView = useUIStore(s => s.activeView)
   const setActiveView = useUIStore(s => s.setActiveView)
   const setMobileNavOpen = useUIStore(s => s.setMobileNavOpen)
-  const setAdminMode = useUIStore(s => s.setAdminMode)
-  const { colorScheme, toggleColorScheme } = useColorScheme()
-  const { role } = useSupabaseRole()
   const [visible, setVisible] = useState(false)
-  const [query, setQuery] = useState('')
-  const isAdmin = role === 'superadmin' || role === 'admin'
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true))
@@ -61,7 +53,7 @@ export default function MobileNavDrawer() {
     { id: 'map' as const, icon: '🗺', label: 'Global Map', description: DESCRIPTIONS.map },
     { id: 'about' as const, icon: 'ℹ️', label: 'About FMCI', description: DESCRIPTIONS.about },
     { id: 'privacy' as const, icon: '🔒', label: 'Privacy Policy', description: DESCRIPTIONS.privacy },
-  ].filter(item => `${item.label} ${item.description}`.toLowerCase().includes(query.trim().toLowerCase())), [query, settings?.savedPostsEnabled])
+  ], [settings?.savedPostsEnabled])
 
   return (
     <div
@@ -90,22 +82,6 @@ export default function MobileNavDrawer() {
               fontSize: '21px', lineHeight: 1, cursor: 'pointer',
             }}>✕</button>
           </div>
-          <label style={{
-            height: '44px', display: 'flex', alignItems: 'center', gap: '10px',
-            padding: '0 14px', borderRadius: '24px', backgroundColor: 'var(--color-surface)',
-            color: 'var(--color-text-3)',
-          }}>
-            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" />
-            </svg>
-            <input
-              aria-label="Search menu"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Search menu"
-              style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: 'transparent', color: 'var(--color-text-1)', font: 'inherit', fontSize: '15px' }}
-            />
-          </label>
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '4px 18px 18px' }}>
@@ -133,28 +109,9 @@ export default function MobileNavDrawer() {
                 </button>
               )
             })}
-            {destinations.length === 0 && <div style={{ padding: '18px 8px', color: 'var(--color-text-2)', fontSize: '14px' }}>No menu items match “{query}”.</div>}
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px solid var(--color-border)', padding: '10px 18px calc(10px + var(--safe-bottom))', flexShrink: 0, backgroundColor: 'var(--color-card)' }}>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button onClick={toggleColorScheme} style={accountActionStyle}>
-              {colorScheme === 'dark' ? '☀ Light Mode' : '🌙 Dark Mode'}
-            </button>
-            {isAdmin && <button onClick={() => { close(); setAdminMode(true) }} style={accountActionStyle}>⚙ Admin Panel</button>}
-            <button onClick={() => supabase.auth.signOut()} style={{ ...accountActionStyle, color: 'var(--color-red-text)' }}>↪ Sign Out</button>
           </div>
         </div>
       </section>
     </div>
   )
-}
-
-const accountActionStyle: React.CSSProperties = {
-  flex: '1 1 110px', minHeight: '40px', padding: '8px 10px',
-  border: '1px solid var(--color-border)', borderRadius: '10px',
-  backgroundColor: 'var(--color-surface)', color: 'var(--color-text-1)',
-  fontFamily: 'var(--font-sans)', fontSize: '13px', fontWeight: 700,
-  cursor: 'pointer', whiteSpace: 'nowrap',
 }
